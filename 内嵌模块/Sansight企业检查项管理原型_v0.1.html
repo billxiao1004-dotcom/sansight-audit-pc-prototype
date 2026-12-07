@@ -311,6 +311,7 @@
 
     <div class="tabs" id="checkItemsTabs">
       <button class="tab on" data-tab="items">检查项</button>
+      <button class="tab" data-tab="system">参考模板</button>
       <button class="tab" data-tab="logs">操作日志</button>
     </div>
 
@@ -387,6 +388,19 @@
           <table class="lookup-table">
             <thead><tr><th>产品组</th><th>产品组 ID</th></tr></thead>
             <tbody id="pgBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="systemPane" class="hidden">
+      <div class="info-box" style="margin-bottom:12px"><b>系统模板仅作参考：</b>展示平台后管配置的检查类型和检查项数量示例，企业不能编辑或覆盖。</div>
+      <div class="card">
+        <div class="toolbar"><b>平台内置检查模板</b><span class="summary">只读参考</span><span class="spacer"></span><span class="badge system">来源：SYSTEM</span></div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th style="width:240px">产品组</th><th style="width:180px">检查类型</th><th style="width:100px" class="center">检查项数</th><th style="width:100px">来源</th></tr></thead>
+            <tbody id="systemBody"></tbody>
           </table>
         </div>
       </div>
@@ -484,6 +498,12 @@ let groups = [
 ];
 const expandedTypeCodes = new Set(types.filter(t=>t.status==='normal').slice(0,1).map(t=>t.code));
 const expandedGroupKeys = new Set();
+
+let systemTemplates = [
+  {id:'SYS1',name:'日检',productGroupId:'AK',productGroupName:'电动自卸车',itemCount:11},
+  {id:'SYS2',name:'周检',productGroupId:'28',productGroupName:'挖掘机',itemCount:8},
+  {id:'SYS3',name:'月检',productGroupId:'42',productGroupName:'塔机',itemCount:6}
+];
 
 let logs = [
   {time:'2026-11-04 09:22:18',user:'王晓明',action:'编辑',object:'检查项',code:'IT200001',summary:'检查标准：补充“冷机状态”描述',source:'页面操作'},
@@ -679,6 +699,13 @@ function renderItems(){
   }).join('');
 }
 
+function renderSystemTemplates(){
+  $('systemBody').innerHTML=systemTemplates.map(x=>`<tr>
+    <td><div class="two-line"><span class="main-text">${esc(x.productGroupName)}</span><span class="code">${esc(x.productGroupId)}</span></div></td>
+    <td>${esc(x.name)}</td><td class="center">${x.itemCount}</td><td><span class="badge system">SYSTEM</span></td>
+  </tr>`).join('');
+}
+
 function renderLogs(){
   const action=$('logAction').value;
   const object=$('logObject').value;
@@ -702,8 +729,10 @@ function switchTab(tab){
   $('checkItemsTabs').classList.remove('hidden');
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab));
   $('itemsPane').classList.toggle('hidden',tab!=='items');
+  $('systemPane').classList.toggle('hidden',tab!=='system');
   $('logsPane').classList.toggle('hidden',tab!=='logs');
   if(tab==='logs') renderLogs();
+  else if(tab==='system') renderSystemTemplates();
   else renderItems();
 }
 
@@ -712,6 +741,7 @@ function showProductGroupPage(){
   $('checkItemsHead').classList.add('hidden');
   $('checkItemsTabs').classList.add('hidden');
   $('itemsPane').classList.add('hidden');
+  $('systemPane').classList.add('hidden');
   $('logsPane').classList.add('hidden');
   $('productGroupPane').classList.remove('hidden');
   renderProductGroupPage();
@@ -1385,6 +1415,7 @@ document.addEventListener('click',e=>{
 renderDeviceFilterOptions();
 renderTypeOptions();
 renderItems();
+renderSystemTemplates();
 </script>
 </body>
 </html>
