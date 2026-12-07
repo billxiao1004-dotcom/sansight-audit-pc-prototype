@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>检查项导入验证沙箱</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --primary:#C6000B;--primary-bg:#FFE8E6;--text:#1F2329;--text2:#5B6472;--text3:#8A93A3;
+    --border:#E2E6EC;--head:#F5F7FA;--bg:#F3F5F8;--ok:#067647;--ok-bg:#ECFDF3;
+    --warn:#B54708;--warn-bg:#FFF7E8;--err:#B42318;--err-bg:#FEF3F2;--blue:#175CD3;--blue-bg:#EFF8FF;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:var(--bg);color:var(--text);font-size:13px}
+  button,input{font:inherit}button{border:0;background:none;cursor:pointer;color:inherit}
+  .top{height:56px;background:#fff;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 22px;gap:12px}
+  .mark{width:30px;height:30px;border-radius:8px;background:var(--primary);color:#fff;display:grid;place-items:center;font-weight:700}
+  .top b{font-size:15px}.top .env{font-size:11px;color:var(--text3);border:1px solid var(--border);padding:2px 7px;border-radius:10px}
+  .main{max-width:1320px;margin:0 auto;padding:22px}
+  h1{font-size:21px;line-height:1.35}.sub{margin-top:6px;color:var(--text2);line-height:1.6}
+  .bar{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  .btn{height:34px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .btn:hover{border-color:#BCC4D1}.btn.pri{background:var(--primary);border-color:var(--primary);color:#fff}.btn.pri:hover{background:#AC0712}
+  .grid{display:grid;grid-template-columns:1.1fr .9fr;gap:16px;margin-top:16px}
+  .card{background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .card-head{height:46px;padding:0 14px;border-bottom:1px solid var(--border);display:flex;align-items:center;gap:10px}
+  .card-head b{font-size:13.5px}.card-head .sp{flex:1}.muted{color:var(--text3);font-size:12px}
+  .card-body{padding:14px}
+  .rules{display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;font-size:12.5px;line-height:1.6}
+  .rule{display:flex;gap:8px}.dot{width:6px;height:6px;border-radius:50%;background:var(--primary);margin-top:7px;flex:none}
+  .drop{border:1px dashed #BFC7D3;border-radius:8px;background:#FAFBFC;padding:28px 18px;text-align:center}
+  .drop b{display:block;font-size:14px;margin-bottom:5px}.drop span{color:var(--text3)}
+  .drop.on{border-color:var(--primary);background:var(--primary-bg)}
+  .hidden{display:none!important}
+  .summary{display:none;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:16px}
+  .summary.show{display:grid}
+  .metric{border:1px solid var(--border);border-radius:7px;background:#fff;padding:12px 14px}
+  .metric span{font-size:12px;color:var(--text2)}.metric b{display:block;font-size:21px;margin-top:4px}
+  .result{margin-top:16px;display:none}.result.show{display:block}
+  .status{border-radius:7px;padding:12px 14px;line-height:1.6;margin-bottom:12px}
+  .status.ok{background:var(--ok-bg);border:1px solid #ABEFC6;color:var(--ok)}
+  .status.err{background:var(--err-bg);border:1px solid #FECDCA;color:var(--err)}
+  table{width:100%;border-collapse:separate;border-spacing:0}
+  th,td{padding:9px 10px;text-align:left;border-bottom:1px solid #EEF1F5;vertical-align:top}
+  th{background:#F8FAFC;color:var(--text2);font-size:12px;font-weight:600;position:sticky;top:0}
+  .table-wrap{max-height:390px;overflow:auto;border-top:1px solid var(--border)}
+  .tag{display:inline-flex;height:22px;align-items:center;padding:0 7px;border-radius:5px;font-size:11.5px;font-weight:600}
+  .tag.ok{background:var(--ok-bg);color:var(--ok)}.tag.err{background:var(--err-bg);color:var(--err)}.tag.blue{background:var(--blue-bg);color:var(--blue)}
+  .info{border:1px solid #B2DDFF;background:var(--blue-bg);color:#175CD3;border-radius:7px;padding:11px 13px;line-height:1.65;margin-top:12px}
+  .code{font-family:Consolas,monospace;font-size:11.5px}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,12px);background:#1F2937;color:#fff;padding:10px 14px;border-radius:7px;opacity:0;pointer-events:none;transition:.2s;z-index:50}
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}.summary{grid-template-columns:repeat(2,1fr)}.rules{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header class="top"><div class="mark">S</div><b>Sansight 检查项导入验证沙箱</b><span class="env">外部 coding 验证</span></header>
+<main class="main">
+  <h1>检查项统一模板导入验证</h1>
+  <p class="sub">用于正式开发前验证模板结构、必填完整性、D365 产品组匹配、重复数据和格式问题。校验不通过时整批不导入，并逐行显示失败原因。</p>
+  <div class="bar">
+    <button class="btn pri" id="btnDownload">下载空白模板</button>
+    <button class="btn" id="btnSample">下载示例模板</button>
+    <button class="btn" id="btnChoose">上传模板校验</button>
+    <input type="file" id="fileInput" class="hidden" accept=".xlsx,.xls,.csv">
+  </div>
+
+  <div class="grid">
+    <section class="card">
+      <div class="card-head"><b>模板规则</b><span class="sp"></span><span class="muted">企业 company_id：10086</span></div>
+      <div class="card-body">
+        <div class="rules">
+          <div class="rule"><span class="dot"></span><span>业务数据只使用一个“检查项”Sheet。</span></div>
+          <div class="rule"><span class="dot"></span><span>检查类型和检查项在同一张表，系统自动拆分入库。</span></div>
+          <div class="rule"><span class="dot"></span><span>产品组 ID 必填，产品组名称必须与 ID 一致。</span></div>
+          <div class="rule"><span class="dot"></span><span>CT/GP/IT/ST 编码不填写，由系统自动生成。</span></div>
+          <div class="rule"><span class="dot"></span><span>分组、检查项、检查标准不能为空。</span></div>
+          <div class="rule"><span class="dot"></span><span>同一检查类型、同一分组下检查项名称不能重复。</span></div>
+          <div class="rule"><span class="dot"></span><span>附件和备注使用“是/否”或“1/0”。</span></div>
+          <div class="rule"><span class="dot"></span><span>任意一行错误，整批数据回滚。</span></div>
+        </div>
+        <div class="info" id="envInfo">正在检测 SheetJS。若 JS 库不可用，将自动切换为 CSV 模板，校验规则完全一致。</div>
+        <div class="info">D365 产品组示例：电动自卸车 D365-PG-AK、挖掘机 D365-PG-28、塔机 D365-PG-42、电动装载机 D365-PG-EL、电动牵引车 D365-PG-T6。</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head"><b>上传校验</b><span class="sp"></span><span class="muted">仅在前端验证，不上传服务器</span></div>
+      <div class="card-body">
+        <div class="drop" id="drop">
+          <b>点击或拖拽 Excel 到此</b>
+          <span>支持 .xlsx / .xls，读取“检查项”Sheet</span>
+          <div style="margin-top:14px"><button class="btn pri" id="btnChoose2">选择文件</button></div>
+          <div class="muted" id="fileName" style="margin-top:10px">尚未选择文件</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="summary" id="summary">
+    <div class="metric"><span>有效行</span><b id="mRows">0</b></div>
+    <div class="metric"><span>检查类型</span><b id="mTypes">0</b></div>
+    <div class="metric"><span>错误</span><b id="mErrors">0</b></div>
+    <div class="metric"><span>警告</span><b id="mWarnings">0</b></div>
+  </div>
+
+  <section class="result" id="result">
+    <div id="status" class="status"></div>
+    <div class="grid" style="margin-top:0">
+      <div class="card">
+        <div class="card-head"><b>错误与警告</b><span class="sp"></span><button class="btn" id="btnErrorCsv">导出错误明细</button></div>
+        <div class="table-wrap"><table><thead><tr><th style="width:70px">行号</th><th style="width:90px">级别</th><th style="width:150px">字段</th><th>说明</th></tr></thead><tbody id="errorBody"></tbody></table></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><b>识别结果预览</b><span class="sp"></span><span class="muted">最多显示 30 行</span></div>
+        <div class="table-wrap"><table><thead><tr><th>产品组</th><th>检查类型</th><th>分组</th><th>检查项</th><th>状态</th></tr></thead><tbody id="previewBody"></tbody></table></div>
+      </div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+
+<script>
+const PRODUCT_GROUPS={
+  'D365-PG-AK':'电动自卸车','D365-PG-28':'挖掘机','D365-PG-42':'塔机',
+  'D365-PG-EL':'电动装载机','D365-PG-T6':'电动牵引车'
+};
+const HEADERS=['产品组ID','产品组名称','检查类型名称','分组名称','检查项名称','检查标准','是否必须附件','是否要求备注','排序'];
+const SAMPLE=[
+  ['D365-PG-AK','电动自卸车','日检','发动机','机油液位','检查机油液位在上下刻度之间','是','否',1],
+  ['D365-PG-AK','电动自卸车','日检','发动机','防冻液','检查防冻液不低于观察孔中线','是','否',2],
+  ['D365-PG-AK','电动自卸车','日检','制动系统','行车制动','检查行车制动和驻车制动有效','是','是',3]
+];
+let lastErrors=[];
+const $=id=>document.getElementById(id);
+function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),2200)}
+function ensureXlsx(){if(!window.XLSX){toast('SheetJS 未加载，请联网后刷新页面');return false}return true}
+function downloadCsv(rows,name){
+  const csv='\uFEFF'+rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=name;a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function downloadWorkbook(rows,name){
+  if(!ensureXlsx()){downloadCsv([HEADERS,...rows],name.replace(/\.xlsx$/i,'.csv'));toast('SheetJS 不可用，已下载 CSV 模板');return}
+  const wb=XLSX.utils.book_new();
+  const ws=XLSX.utils.aoa_to_sheet([HEADERS,...rows]);
+  ws['!cols']=HEADERS.map((h,i)=>({wch:i===5?48:i===0?18:14}));
+  XLSX.utils.book_append_sheet(wb,ws,'检查项');
+  XLSX.writeFile(wb,name);
+}
+function norm(v){return String(v??'').trim()}
+function boolVal(v){
+  const s=norm(v).toLowerCase();
+  if(['是','1','true','y','yes'].includes(s))return 1;
+  if(['否','0','false','n','no'].includes(s))return 0;
+  return null;
+}
+function addErr(row,field,msg,level='错误'){lastErrors.push({row,field,msg,level})}
+function validateRows(rows){
+  lastErrors=[];
+  const valid=[];
+  const keys=new Set();
+  rows.forEach((r,index)=>{
+    const excelRow=index+2;
+    const item={
+      productGroupId:norm(r[0]),productGroupName:norm(r[1]),checkType:norm(r[2]),
+      groupName:norm(r[3]),itemName:norm(r[4]),standard:norm(r[5]),
+      attachRaw:r[6],remarkRaw:r[7],sortRaw:r[8]
+    };
+    const required=[
+      ['产品组ID',item.productGroupId],['产品组名称',item.productGroupName],
+      ['检查类型名称',item.checkType],['分组名称',item.groupName],
+      ['检查项名称',item.itemName],['检查标准',item.standard]
+    ];
+    required.forEach(([field,value])=>{if(!value)addErr(excelRow,field,'必填项不能为空')});
+    if(item.productGroupId&&!PRODUCT_GROUPS[item.productGroupId]){
+      addErr(excelRow,'产品组ID','D365 产品组不存在或未同步');
+    }else if(item.productGroupId&&item.productGroupName!==PRODUCT_GROUPS[item.productGroupId]){
+      addErr(excelRow,'产品组名称',`与产品组 ID 不匹配，应为“${PRODUCT_GROUPS[item.productGroupId]}”`);
+    }
+    const attach=boolVal(item.attachRaw),remark=boolVal(item.remarkRaw);
+    if(attach===null)addErr(excelRow,'是否必须附件','只能填写 是/否 或 1/0');
+    if(remark===null)addErr(excelRow,'是否要求备注','只能填写 是/否 或 1/0');
+    const sort=Number(item.sortRaw);
+    if(item.sortRaw!==''&&(!Number.isInteger(sort)||sort<0))addErr(excelRow,'排序','必须是非负整数');
+    if(item.productGroupId&&item.checkType&&item.groupName&&item.itemName){
+      const key=[item.productGroupId,item.checkType,item.groupName,item.itemName].join('|').toLowerCase();
+      if(keys.has(key))addErr(excelRow,'检查项名称','同一检查类型、同一分组下检查项重复');
+      keys.add(key);
+    }
+    valid.push({...item,attach,sort:Number.isInteger(sort)?sort:index+1,excelRow});
+  });
+  return valid;
+}
+function csvError(){
+  const rows=[['行号','级别','字段','说明'],...lastErrors.map(x=>[x.row,x.level,x.field,x.msg])];
+  const csv='\uFEFF'+rows.map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='检查项导入错误明细.csv';a.click();
+}
+function renderResult(rows){
+  const errorCount=lastErrors.filter(x=>x.level==='错误').length;
+  const warnCount=lastErrors.filter(x=>x.level==='警告').length;
+  $('summary').classList.add('show');$('result').classList.add('show');
+  $('mRows').textContent=rows.length;$('mTypes').textContent=new Set(rows.map(x=>x.checkType).filter(Boolean)).size;
+  $('mErrors').textContent=errorCount;$('mWarnings').textContent=warnCount;
+  $('status').className='status '+(errorCount?'err':'ok');
+  $('status').innerHTML=errorCount?`<b>校验未通过：共 ${errorCount} 个错误，整批数据不会导入。</b><br>修正错误后重新上传。`:`<b>校验通过：${rows.length} 条检查项可导入。</b><br>系统将自动创建检查类型、分组和编码。`;
+  $('errorBody').innerHTML=lastErrors.length?lastErrors.map(x=>`<tr><td>${x.row}</td><td><span class="tag ${x.level==='错误'?'err':'blue'}">${x.level}</span></td><td>${x.field}</td><td>${x.msg}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">无错误或警告</td></tr>';
+  $('previewBody').innerHTML=rows.slice(0,30).map(x=>`<tr><td><div class="code">${x.productGroupId}</div>${x.productGroupName}</td><td>${x.checkType}</td><td>${x.groupName}</td><td>${x.itemName}</td><td><span class="tag ${errorCount?'err':'ok'}">${errorCount?'待修正':'可导入'}</span></td></tr>`).join('');
+}
+async function parseFile(file){
+  try{
+    if(/\.csv$/i.test(file.name)){
+      const text=await file.text();
+      const matrix=parseCsv(text);
+      handleMatrix(matrix);
+      return;
+    }
+    if(!ensureXlsx())return;
+    const buffer=await file.arrayBuffer();
+    const wb=XLSX.read(buffer,{type:'array'});
+    const sheet=wb.Sheets['检查项']||wb.Sheets[wb.SheetNames[0]];
+    if(!sheet)throw new Error('未找到“检查项”Sheet');
+    const matrix=XLSX.utils.sheet_to_json(sheet,{header:1,defval:''});
+    handleMatrix(matrix);
+  }catch(e){
+    toast(e.message||'文件解析失败');
+  }
+}
+function parseCsv(text){
+  const rows=[];let row=[],cell='',quoted=false;
+  for(let i=0;i<text.length;i++){
+    const c=text[i],n=text[i+1];
+    if(quoted&&c==='"'&&n==='"'){cell+='"';i++;continue}
+    if(c==='"'){quoted=!quoted;continue}
+    if(c===','&&!quoted){row.push(cell);cell='';continue}
+    if((c==='\n'||c==='\r')&&!quoted){
+      if(c==='\r'&&n==='\n')i++;
+      row.push(cell);rows.push(row);row=[];cell='';continue;
+    }
+    cell+=c;
+  }
+  if(cell||row.length){row.push(cell);rows.push(row)}
+  return rows;
+}
+function handleMatrix(matrix){
+  if(!matrix.length)throw new Error('检查项表为空');
+  const header=matrix[0].map(norm);
+  const missing=HEADERS.filter(h=>!header.includes(h));
+  if(missing.length){
+    lastErrors=[{row:1,field:missing.join('、'),msg:'缺少必填列',level:'错误'}];
+    renderResult([]);
+    return;
+  }
+  const idx=Object.fromEntries(HEADERS.map(h=>[h,header.indexOf(h)]));
+  const rows=matrix.slice(1).filter(r=>HEADERS.some(h=>norm(r[idx[h]]))).map(r=>HEADERS.map(h=>r[idx[h]]));
+  if(!rows.length)throw new Error('没有有效数据行');
+  renderResult(validateRows(rows));
+}
+function choose(){ $('fileInput').value=''; $('fileInput').click(); }
+$('btnDownload').onclick=()=>downloadWorkbook([], '检查项统一导入模板_v1.xlsx');
+$('btnSample').onclick=()=>downloadWorkbook(SAMPLE, '检查项统一导入示例_v1.xlsx');
+$('btnChoose').onclick=choose;$('btnChoose2').onclick=choose;
+$('fileInput').onchange=e=>{const f=e.target.files[0];if(!f)return;$('fileName').textContent=`已选择：${f.name}`;parseFile(f)};
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('on')};
+$('drop').ondragleave=()=>$('drop').classList.remove('on');
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('on');const f=e.dataTransfer.files[0];if(f){$('fileName').textContent=`已选择：${f.name}`;parseFile(f)}};
+$('btnErrorCsv').onclick=csvError;
+$('envInfo').textContent=typeof XLSX==='undefined'
+  ? '离线模式：SheetJS 未加载，上传和下载自动使用 CSV，字段校验规则与 Excel 模板一致。'
+  : '在线模式：支持 .xlsx / .xls 模板。所有校验仅在本地浏览器执行。';
+</script>
+</body>
+</html>
