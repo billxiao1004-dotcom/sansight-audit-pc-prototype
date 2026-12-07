@@ -868,7 +868,7 @@ for (const bu of DATA.bus) for (const t of bu.types) {
 }
 const nextCode = p => p + String(++SEQ[p]).padStart(6, '0');
 
-/* 原型态：删除状态与日志存在内存里，不改源数据 */
+/* 原型态：启停状态与日志存在内存里，不改源数据 */
 const OFF = {type:new Set(), group:new Set(), item:new Set()};
 const NEWI18N = {};   /* key = ct|lang -> {it|code: text} */
 let LOGS = [];
@@ -1137,7 +1137,7 @@ function renderHierarchy(){
       + '<div class="type-identity"><div class="type-title"><span class="node-kind">检查类型</span><b>' + esc(t.name) + '</b></div>'
       + '<div class="type-meta"><span>产品组 ' + esc(t.deviceType) + '</span>'
       + '<span class="meta-sep">/</span><span>' + esc(buLabel(bu.code)) + '</span><span class="meta-sep">/</span><span>'
-      + (t.companyId != null ? '租户自定义' : '系统内置') + '</span><span class="meta-sep">/</span><span>源语言 '
+      + '系统内置 · 平台公共' + '</span><span class="meta-sep">/</span><span>源语言 '
       + esc(t.sourceLanguage || '简体中文') + '</span></div></div>'
       + '<div class="type-stats"><span class="metric"><b>' + groupCount + '</b> 分组</span><span class="metric"><b>' + itemCount + '</b> 检查项</span></div>'
       + '<div class="type-state">' + state(typeOff) + '</div>'
@@ -1242,8 +1242,7 @@ function renderFlatTable(){
     + (F.kw ? '（已按关键词筛选）' : '');
   $('#itemTable').className = 'item-table flat-type-table';
 
-  const scopeBadge = t => '<span class="tree-badge ' + (t.companyId != null ? 'ten' : 'sys') + '">'
-    + (t.companyId != null ? '租户自定义 · company ' + esc(t.companyId) : '系统内置') + '</span>';
+  const scopeBadge = () => '<span class="tree-badge sys">系统内置 · 平台公共</span>';
   const buChip = bu => '<span class="bu-chip"><span class="dot"></span>' + esc(bu.name || bu.code) + '</span>';
   const head = '<thead><tr>'
     + '<th style="width:210px">检查类型</th>'
@@ -1258,7 +1257,7 @@ function renderFlatTable(){
     + '<button class="type-link" data-act="edittype">' + esc(t.name) + '</button>'
     + '<span class="code">' + t.ctCode + '</span>'
     + '<span class="type-meta">' + esc(t.deviceType) + ' · 产品组 ' + esc(t.deviceGroup) + '</span>'
-    + '<span class="type-meta">' + bu.code + ' · ' + count + ' 条检查项 · ' + (t.companyId != null ? '租户自定义' : '系统内置') + '</span>'
+    + '<span class="type-meta">' + bu.code + ' · ' + count + ' 条检查项 · 系统内置 · 平台公共</span>'
     + '</div></td>';
   const empty = '<tr><td colspan="7"><div class="empty" style="padding:48px 16px"><div class="big">没有符合条件的数据</div><div>调整筛选条件后再试</div></div></td></tr>';
   const body = rows.length ? rows.map(r => {
@@ -1275,9 +1274,9 @@ function renderFlatTable(){
       + '<td><div class="item-cell"><b>' + esc(it.name) + '</b><span class="code">' + it.itCode + '</span></div></td>'
       + '<td><div class="tree-std"><span class="code">' + it.stCode + '</span><span class="std-txt">' + esc(it.standard) + '</span></div></td>'
       + '<td>' + (it.attach ? '<span class="tag on">必须</span>' : '<span class="tag">否</span>') + '</td>'
-      + '<td><span class="status-inline' + (off ? ' off' : '') + '">' + (off ? '已删除' : '正常') + '</span></td>'
+      + '<td><span class="status-inline' + (off ? ' off' : '') + '">' + (off ? '已禁用' : '正常') + '</span></td>'
       + '<td><div class="row-actions"><button class="btn sm" data-act="edit">' + icon('edit') + '编辑</button>'
-        + '<button class="lk' + (!off ? ' d' : '') + '" data-act="toggle">' + (off ? '恢复' : '删除') + '</button></div></td>'
+        + '<button class="lk' + (!off ? ' d' : '') + '" data-act="toggle">' + (off ? '启用' : '禁用') + '</button></div></td>'
       + '</tr>';
   }).join('') : empty;
   $('#itemTable').innerHTML = head + '<tbody>' + body + '</tbody>';
@@ -1290,7 +1289,7 @@ function renderFlatTable(){
     if (kind === 'item' && itemCtx){
       row.onclick = () => {
         if (isOff('type', itemCtx.t.ctCode) || isOff('item', itemCtx.it.itCode))
-          return toast('该检查项或所属检查类型已删除，请先恢复后再编辑');
+          return toast('该检查项或所属检查类型已禁用，请先启用后再编辑');
         openItemDrawer(itemCtx.t, itemCtx.bu, itemCtx.g, itemCtx.it);
       };
     }
@@ -1310,15 +1309,15 @@ function renderFlatTable(){
       if (kind === 'item' && itemCtx){
         if (act === 'edit'){
           if (isOff('item', itemCtx.it.itCode) || isOff('type', itemCtx.t.ctCode))
-            return toast('该检查项或所属检查类型已删除，请先恢复后再编辑');
+            return toast('该检查项或所属检查类型已禁用，请先启用后再编辑');
           openItemDrawer(itemCtx.t, itemCtx.bu, itemCtx.g, itemCtx.it);
         } else if (act === 'toggle'){
           if (isOff('item', itemCtx.it.itCode) || isOff('type', itemCtx.t.ctCode)){
             OFF.item.delete(itemCtx.it.itCode);
             if (!OFF.type.has(itemCtx.t.ctCode)){
-              addLog('恢复', '检查项', itemCtx.it.itCode, itemCtx.it.name, [{k:'状态', o:'已删除', n:'正常'}]);
+              addLog('启用', '检查项', itemCtx.it.itCode, itemCtx.it.name, [{k:'状态', o:'已禁用', n:'正常'}]);
               toast('已恢复 ' + itemCtx.it.itCode);
-            } else toast('已恢复；所属检查类型仍为已删除状态');
+            } else toast('已启用；所属检查类型仍为已禁用状态');
           } else confirmDisableItem(itemCtx.t, itemCtx.g, itemCtx.it);
           render();
         }
@@ -1406,8 +1405,7 @@ function renderTree(){
     + (F.kw ? '（关键词命中层级已自动展开）' : '');
   $('#itemTable').className = 'item-table tree-table';
 
-  const scopeBadge = t => '<span class="tree-badge ' + (t.companyId != null ? 'ten' : 'sys') + '" style="margin-left:0">'
-    + (t.companyId != null ? '租户自定义 · company ' + esc(t.companyId) : '系统内置') + '</span>';
+  const scopeBadge = () => '<span class="tree-badge sys" style="margin-left:0">系统内置 · 平台公共</span>';
   const buChip = (bu, mut) => '<span class="bu-chip' + (mut ? ' mut' : '') + '"><span class="dot"></span>'
     + esc(bu.name || bu.code) + '</span>';
   const chev = (open, extra) => '<span class="tree-chev' + (open ? ' open' : '') + (extra || '') + '">'
@@ -1439,10 +1437,10 @@ function renderTree(){
           + '<div style="margin-top:5px">' + scopeBadge(t) + '</div></td>'
         + '<td><span class="mut">—</span></td><td><span class="mut">—</span></td>'
         + '<td class="mut">' + t.sort + '</td>'
-        + '<td><span class="status-inline' + (off ? ' off' : '') + '">' + (off ? '已删除' : '正常') + '</span></td>'
+        + '<td><span class="status-inline' + (off ? ' off' : '') + '">' + (off ? '已禁用' : '正常') + '</span></td>'
         + '<td><div class="row-actions"><button class="btn sm" data-act="edit">' + icon('edit') + '编辑</button>'
           + '<button class="btn sm" data-act="i18n">' + icon('globe') + '译文</button>'
-          + '<button class="lk' + (!off ? ' d' : '') + '" data-act="toggle">' + (off ? '恢复' : '删除') + '</button></div></td>'
+          + '<button class="lk' + (!off ? ' d' : '') + '" data-act="toggle">' + (off ? '启用' : '禁用') + '</button></div></td>'
         + '</tr>';
     }
     if (r.kind === 'group'){
@@ -1468,9 +1466,9 @@ function renderTree(){
       + '<td><div class="tree-std"><span class="code">' + it.stCode + '</span><span class="std-txt">' + esc(it.standard) + '</span></div></td>'
       + '<td>' + (it.attach ? '<span class="tag on">必须</span>' : '<span class="tag">否</span>') + '</td>'
       + '<td class="mut">' + it.sort + '</td>'
-      + '<td><span class="status-inline' + (off ? ' off' : '') + '">' + (off ? '已删除' : '正常') + '</span></td>'
+      + '<td><span class="status-inline' + (off ? ' off' : '') + '">' + (off ? '已禁用' : '正常') + '</span></td>'
       + '<td><div class="row-actions"><button class="btn sm" data-act="edit">' + icon('edit') + '编辑</button>'
-        + '<button class="lk' + (!off ? ' d' : '') + '" data-act="toggle">' + (off ? '恢复' : '删除') + '</button></div></td>'
+        + '<button class="lk' + (!off ? ' d' : '') + '" data-act="toggle">' + (off ? '启用' : '禁用') + '</button></div></td>'
       + '</tr>';
   }).join('') : empty;
   $('#itemTable').innerHTML = head + '<tbody>' + body + '</tbody>';
@@ -1499,7 +1497,7 @@ function renderTree(){
       row.onclick = () => {
         if (!itemCtx) return;
         if (isOff('type', t.ctCode) || isOff('item', itemCtx.it.itCode))
-          return toast('该检查项或上级对象已删除，请先恢复后再编辑');
+          return toast('该检查项或上级对象已禁用，请先启用后再编辑');
         openItemDrawer(t, bu, itemCtx.g, itemCtx.it);
       };
     }
@@ -1513,21 +1511,21 @@ function renderTree(){
         else confirmDisableType(t, bu);
       } else if (kind === 'group'){
         if (act === 'additem'){
-          if (isOff('type', t.ctCode)) return toast('该检查类型已删除，请先恢复后再新增');
+          if (isOff('type', t.ctCode)) return toast('该检查类型已禁用，请先启用后再新增');
           openItemDrawer(t, bu, groupCtx, null);
         }
       } else if (kind === 'item' && itemCtx){
         if (act === 'edit'){
           if (isOff('item', itemCtx.it.itCode) || isOff('type', t.ctCode))
-            return toast('该检查项或上级对象已删除，请先恢复后再编辑');
+            return toast('该检查项或上级对象已禁用，请先启用后再编辑');
           openItemDrawer(t, bu, itemCtx.g, itemCtx.it);
         } else {
           if (isOff('item', itemCtx.it.itCode) || isOff('type', t.ctCode)){
             OFF.item.delete(itemCtx.it.itCode);
             if (!OFF.type.has(t.ctCode)){
-              addLog('恢复', '检查项', itemCtx.it.itCode, itemCtx.it.name, [{k:'状态', o:'已删除', n:'正常'}]);
+              addLog('启用', '检查项', itemCtx.it.itCode, itemCtx.it.name, [{k:'状态', o:'已禁用', n:'正常'}]);
               toast('已恢复 ' + itemCtx.it.itCode);
-            } else toast('已恢复；所属检查类型仍为已删除状态');
+            } else toast('已启用；所属检查类型仍为已禁用状态');
           } else confirmDisableItem(t, itemCtx.g, itemCtx.it);
           render();
         }
@@ -1603,7 +1601,7 @@ function renderRight(res){
   const table = '<div class="flat-table-wrap"><table class="flat-table"><thead><tr>'
     + '<th style="width:96px">检查项编码</th><th style="width:150px">检查项名称</th>'
     + '<th style="width:110px">分组名称</th><th style="width:98px">分组编码</th><th>检查标准</th>'
-    + '<th style="width:74px">附件</th><th style="width:56px">排序</th><th style="width:72px">删除状态</th><th style="width:104px">操作</th>'
+    + '<th style="width:74px">附件</th><th style="width:56px">排序</th><th style="width:72px">启用状态</th><th style="width:104px">操作</th>'
     + '</tr></thead><tbody>'
     + (rows.length ? rows.map(({g, it}) => {
         const hit = hits.includes(it.itCode) ? ' style="background:#fff7e8"' : '';
@@ -1614,25 +1612,25 @@ function renderRight(res){
           + '<td class="std">' + esc(it.standard) + '</td>'
           + '<td>' + (it.attach ? '<span class="tag on">必须</span>' : '<span class="tag">否</span>') + '</td>'
           + '<td class="mut">' + it.sort + '</td>'
-          + '<td>' + (itemOff ? '<span class="tag off">已删除</span>' : '<span class="tag on">正常</span>') + '</td>'
+          + '<td>' + (itemOff ? '<span class="tag off">已禁用</span>' : '<span class="tag on">正常</span>') + '</td>'
           + '<td><div class="rowacts">'
           + '<span class="lk" data-act="edititem" data-gp="' + g.gpCode + '" data-it="' + it.itCode + '">编辑</span>'
           + (itemOff
-              ? '<span class="lk" data-act="restoreitem" data-gp="' + g.gpCode + '" data-it="' + it.itCode + '">恢复</span>'
-              : '<span class="lk d" data-act="delitem" data-gp="' + g.gpCode + '" data-it="' + it.itCode + '">删除</span>')
+              ? '<span class="lk" data-act="restoreitem" data-gp="' + g.gpCode + '" data-it="' + it.itCode + '">启用</span>'
+              : '<span class="lk d" data-act="delitem" data-gp="' + g.gpCode + '" data-it="' + it.itCode + '">禁用</span>')
           + '</div></td></tr>';
       }).join('') : '<tr><td colspan="9" class="mut" style="padding:20px;text-align:center">该检查类型下暂无检查项</td></tr>')
     + '</tbody></table></div>';
   pane.innerHTML =
     '<div class="rinfo"><div class="top"><h2>' + esc(t.name)
-      + (off ? '<span class="tag off">已删除</span>' : '<span class="tag on">正常</span>')
+      + (off ? '<span class="tag off">已禁用</span>' : '<span class="tag on">正常</span>')
       + (t.languages.length ? '<span class="tag info">' + t.languages.length + ' 种语言已翻译</span>' : '<span class="tag warn">无译文</span>')
       + '</h2><div class="acts">'
       + '<button class="btn sm" data-act="i18n">' + icon('globe') + '译文</button>'
       + '<button class="btn sm" data-act="edittype">' + icon('edit') + '编辑</button>'
       + '<button class="btn sm" data-act="additem">' + icon('plus') + '新增检查项</button>'
-      + (off ? '<button class="btn sm" data-act="restoretype">恢复</button>'
-             : '<button class="btn sm dgr" data-act="deltype">' + icon('trash') + '删除</button>')
+      + (off ? '<button class="btn sm" data-act="restoretype">启用</button>'
+             : '<button class="btn sm dgr" data-act="deltype">' + icon('trash') + '禁用</button>')
       + '</div></div>'
       + '<div class="kv">'
       + '<div><div class="k">检查类型编码</div><div class="v code">' + t.ctCode + '</div></div>'
@@ -1658,7 +1656,7 @@ function renderRight(res){
     else if (a === 'additem') openItemDrawer(t, bu, null, null);
     else if (a === 'edititem') openItemDrawer(t, bu, findGroup(t, el.dataset.gp), findItem(findGroup(t, el.dataset.gp), el.dataset.it));
     else if (a === 'delitem') confirmDisableItem(t, findGroup(t, el.dataset.gp), findItem(findGroup(t, el.dataset.gp), el.dataset.it));
-    else if (a === 'restoreitem'){ OFF.item.delete(el.dataset.it); addLog('恢复','检查项',el.dataset.it,'',[{k:'状态',o:'已删除',n:'正常'}]); toast('已恢复 ' + el.dataset.it); render(); }
+    else if (a === 'restoreitem'){ OFF.item.delete(el.dataset.it); addLog('启用','检查项',el.dataset.it,'',[{k:'状态',o:'已禁用',n:'正常'}]); toast('已启用 ' + el.dataset.it); render(); }
     else if (a === 'deltype') confirmDisableType(t, bu);
     else if (a === 'restoretype') restoreType(t, bu);
     else if (a === 'i18n') openI18N(t, bu);

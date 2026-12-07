@@ -277,7 +277,7 @@
   .validation.show{display:block}
   .validation.error{border-color:#F0C8C5;background:#FFF7F6;color:#8F1D17}
   .validation-list{margin:8px 0 0 18px;padding:0;max-height:180px;overflow:auto;font-size:12px;line-height:1.65}
-  .log-table{min-width:980px}
+  .log-table{min-width:1180px}
   .log-table td{font-size:12px}
   @media (max-width:1180px){
     .sidebar{width:168px}
@@ -411,8 +411,6 @@
         <div class="toolbar">
           <b>产品组</b>
           <span class="summary" id="pgSummary"></span>
-          <span class="spacer"></span>
-          <span class="badge tenant">仅当前企业可用</span>
         </div>
         <div class="table-scroll">
           <table class="lookup-table">
@@ -456,10 +454,10 @@
         <div class="end"><button class="btn" id="btnLogReset">重置</button></div>
       </div>
       <div class="card" style="margin-top:12px">
-        <div class="toolbar"><b>操作日志</b><span class="summary">不可编辑、不可清除，保留至少 2 年</span><span class="spacer"></span><span class="badge">当前企业：10086</span></div>
+        <div class="toolbar"><b>操作日志</b><span class="summary">不可编辑、不可清除，保留至少 2 年</span></div>
         <div class="table-scroll">
           <table class="log-table">
-            <thead><tr><th style="width:150px">操作时间</th><th style="width:104px">操作人</th><th style="width:80px">操作类型</th><th style="width:110px">对象类型</th><th style="width:160px">对象编码</th><th>变更摘要</th><th style="width:100px">来源</th></tr></thead>
+            <thead><tr><th style="width:150px">操作时间</th><th style="width:104px">操作人</th><th style="width:80px">操作类型</th><th style="width:110px">对象类型</th><th style="width:150px">对象编码</th><th style="width:180px">对象名称</th><th>变更摘要</th><th style="width:100px">来源</th></tr></thead>
             <tbody id="logBody"></tbody>
           </table>
         </div>
@@ -538,11 +536,11 @@ const expandedSystemProducts = new Set(['SYS1']);
 const expandedSystemGroups = new Set(['SYS1-G01']);
 
 let logs = [
-  {time:'2026-11-04 09:22:18',user:'王晓明',action:'编辑',object:'检查项',code:'IT200001',summary:'检查标准：补充“冷机状态”描述',source:'页面操作'},
-  {time:'2026-11-03 18:10:33',user:'王晓明',action:'新增',object:'检查项',code:'IT200006',summary:'新增检查项“履带张紧度”',source:'页面操作'},
-  {time:'2026-11-03 17:45:10',user:'李静',action:'导入',object:'检查项',code:'5 条',summary:'企业检查项模板导入：新增 3 条、更新 2 条、错误 0 条',source:'数据导入'},
-  {time:'2026-11-02 14:08:42',user:'王晓明',action:'禁用',object:'检查项',code:'IT200007',summary:'禁用后不再参与后续新建检查',source:'页面操作'},
-  {time:'2026-11-01 11:20:09',user:'李静',action:'翻译',object:'翻译数据',code:'IT200001',summary:'英语、印尼语译文确认发布',source:'语言管理'}
+  {time:'2026-11-04 09:22:18',user:'王晓明',action:'编辑',object:'检查项',code:'IT200001',name:'机油',summary:'检查标准：补充“冷机状态”描述',source:'页面操作'},
+  {time:'2026-11-03 18:10:33',user:'王晓明',action:'新增',object:'检查项',code:'IT200006',name:'履带张紧度',summary:'新增检查项“履带张紧度”',source:'页面操作'},
+  {time:'2026-11-03 17:45:10',user:'李静',action:'导入',object:'检查项',code:'5 条',name:'检查项模板导入',summary:'企业检查项模板导入：新增 3 条、更新 2 条、错误 0 条',source:'数据导入'},
+  {time:'2026-11-02 14:08:42',user:'王晓明',action:'禁用',object:'检查项',code:'IT200007',name:'变幅钢丝绳',summary:'禁用后不再参与后续新建检查',source:'页面操作'},
+  {time:'2026-11-01 11:20:09',user:'李静',action:'翻译',object:'翻译数据',code:'IT200001',name:'机油',summary:'英语、印尼语译文确认发布',source:'语言管理'}
 ];
 
 let currentTab = 'items';
@@ -791,9 +789,15 @@ function renderLogs(){
     if(kw && ![x.code,x.summary,x.user].join(' ').toLowerCase().includes(kw)) return false;
     return true;
   });
+  const objectName=x=>{
+    if(x.object==='检查项')return items.find(it=>it.itemCode===x.code)?.name||x.name||'—';
+    if(x.object==='检查类型')return types.find(t=>t.code===x.code)?.name||x.name||'—';
+    if(x.object==='分组')return groups.find(g=>g.groupCode===x.code)?.group||x.name||'—';
+    return x.name||'—';
+  };
   $('logBody').innerHTML=rows.map(x=>`<tr>
     <td>${esc(x.time)}</td><td>${esc(x.user)}</td><td><span class="badge">${esc(x.action)}</span></td>
-    <td>${esc(x.object)}</td><td class="code">${esc(x.code)}</td><td>${esc(x.summary)}</td><td>${esc(x.source)}</td>
+    <td>${esc(x.object)}</td><td class="code">${esc(x.code)}</td><td>${esc(objectName(x))}</td><td>${esc(x.summary)}</td><td>${esc(x.source)}</td>
   </tr>`).join('');
 }
 
