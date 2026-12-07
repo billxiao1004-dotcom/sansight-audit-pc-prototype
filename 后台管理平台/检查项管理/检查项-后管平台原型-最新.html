@@ -2005,7 +2005,7 @@ function openTypeDrawer(t, bu, isNew){
     + '<span class="hint" id="ftNameHint">同一产品组下检查类型名称必须唯一；相似名称会提示，完全同名会阻断保存。</span></div>'
     + '<div class="fi full"><label>源语言<em>*</em></label><select class="inp" id="ftLang">'
     + SOURCE_LANGUAGE_NAMES.map(name => '<option value="' + esc(name) + '"' + (name === initialSourceLanguage ? ' selected' : '') + '>' + esc(name) + '</option>').join('')
-    + '</select><span class="hint">源语言表示当前检查类型及其下所有分组、检查项和检查标准使用的原文语言，不是系统界面语言。默认跟随当前系统语言；如实际内容不是该语言，请在此修改。分组和检查项自动继承。</span></div>'
+    + '</select><span class="hint" id="ftLangHint">源语言表示当前检查类型及其下所有分组、检查项和检查标准使用的原文语言，不是系统界面语言。默认跟随当前系统语言；如实际内容不是该语言，请在此修改。分组和检查项自动继承。</span></div>'
     + '<div class="fi"><label>排序</label><input class="inp" id="ftSort" type="number" value="' + (isNew ? 5 : t.sort) + '"></div>'
     + '</div>'
     + '<div class="notice i" style="margin-top:14px">' + icon('warn') + '<span>点击保存会先展示影响提示；确认后新建检查使用新配置，<b>正在提交和已提交的检查结果按快照展示，不受影响</b>。</span></div>'
@@ -2018,6 +2018,15 @@ function openTypeDrawer(t, bu, isNew){
     + '<button class="btn" data-close>取消</button>'
     + '<button class="btn pri" id="ftSave">' + (isNew ? '创建' : '保存') + '</button></div>');
 
+  const systemSourceLanguage = currentSystemSourceLanguage();
+  const updateSourceLanguageHint = () => {
+    const selected = $('#ftLang').value;
+    $('#ftLangHint').innerHTML = selected === systemSourceLanguage
+      ? '源语言表示当前检查类型及其下所有分组、检查项和检查标准使用的原文语言，不是系统界面语言。默认跟随当前系统语言；如实际内容不是该语言，请在此修改。分组和检查项自动继承。'
+      : '<span style="color:var(--warn)">当前系统语言为' + esc(systemSourceLanguage) + '，已选择' + esc(selected) + '。请确认该检查类型下的类型名称、分组名称、检查项和检查标准确实使用' + esc(selected) + '录入。</span>';
+  };
+  $('#ftLang').onchange = updateSourceLanguageHint;
+  updateSourceLanguageHint();
   $('#ftName').oninput = e => {
     const v = e.target.value.trim(); const h = $('#ftNameHint');
     const near = [...new Set(allTypes().map(x => x.t.name))].filter(n => n !== v && (lev(n, v) <= 1 || n.includes(v) || v.includes(n)));
