@@ -241,17 +241,32 @@
   .lang-main{flex:1;min-width:0}
   .lang-main b{display:block;font-size:12.5px}
   .lang-main span{display:block;font-size:11px;color:var(--text-3);margin-top:2px}
-  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-  .step{border:1px solid var(--border);border-radius:7px;padding:10px;background:#FAFBFC}
-  .step.on{border-color:var(--primary);background:var(--primary-bg)}
-  .step b{display:block;font-size:12px;margin-bottom:4px}
-  .step span{font-size:11px;color:var(--text-3)}
-  .sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-  .sheet{border:1px solid var(--border);border-radius:7px;padding:11px 12px;background:#fff}
-  .sheet b{display:block;margin-bottom:5px}
-  .sheet span{font-size:11.5px;color:var(--text-2);line-height:1.55}
-  .upload-zone{border:1px dashed #C7CED9;border-radius:8px;background:#FAFBFC;padding:24px;text-align:center;color:var(--text-2)}
-  .upload-zone b{display:block;font-size:13px;margin-bottom:5px;color:var(--text)}
+  .import-flow{display:flex;flex-direction:column;gap:10px}
+  .import-step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;border:1px solid var(--border);border-radius:8px;padding:14px 16px;background:#fff}
+  .import-step.action{border-color:#E7C5C8;background:#FFFDFD}
+  .import-step-index{width:32px;height:32px;border-radius:50%;background:#F2F4F7;color:var(--text-2);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+  .import-step.action .import-step-index{background:var(--primary);color:#fff}
+  .import-step-main{min-width:0}
+  .import-step-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .import-step-title b{font-size:14px}
+  .import-step-desc{margin-top:4px;font-size:12px;line-height:1.6;color:var(--text-3)}
+  .import-substeps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+  .import-substep{padding:8px 10px;border-radius:6px;background:#F7F8FA;color:var(--text-2);font-size:11.5px;line-height:1.55}
+  .import-download-panel{display:flex;align-items:center;gap:14px;margin-top:12px;padding:14px 16px;border:1px solid #D8E2F0;border-radius:8px;background:#F7FAFF}
+  .import-download-icon,.import-upload-icon{width:42px;height:42px;border-radius:10px;background:#fff;border:1px solid #DCE4F0;color:var(--blue);display:flex;align-items:center;justify-content:center;flex:none}
+  .import-download-icon svg,.import-upload-icon svg{width:22px;height:22px}
+  .import-download-copy{flex:1;min-width:0}
+  .import-download-copy b{display:block;font-size:13px;color:var(--text)}
+  .import-download-copy span{display:block;margin-top:3px;font-size:11.5px;color:var(--text-3)}
+  .import-primary-action{height:40px;min-width:150px;padding:0 20px;font-size:13.5px;justify-content:center}
+  .import-upload-zone{margin-top:12px;border:1px dashed #BFC8D6;border-radius:8px;background:#FAFBFC;padding:24px 20px;text-align:center;color:var(--text-2);cursor:pointer;transition:.15s}
+  .import-upload-zone:hover,.import-upload-zone.drag{border-color:var(--primary);background:var(--primary-bg)}
+  .import-upload-zone .import-upload-icon{margin:0 auto 10px}
+  .import-upload-title{display:block;font-size:13.5px;font-weight:600;color:var(--text)}
+  .import-upload-meta{display:block;margin-top:4px;font-size:11.5px;color:var(--text-3)}
+  .import-file-name{display:none;align-items:center;justify-content:center;gap:6px;margin-top:10px;font-size:12px;color:var(--green)}
+  .import-file-name.show{display:flex}
+  .import-validate-row{display:flex;align-items:center;gap:10px;margin-top:10px}
   .validation{display:none;border:1px solid #BFE8D6;background:#F3FCF8;border-radius:7px;padding:12px;line-height:1.7}
   .validation.show{display:block}
   .log-table{min-width:980px}
@@ -270,6 +285,9 @@
     .dialog.side-drawer,.dialog.side-drawer.wide{width:100vw;border-radius:0}
     .dialog.side-drawer .dialog-head,.dialog.side-drawer .dialog-body,.dialog.side-drawer .dialog-foot{padding-left:16px;padding-right:16px}
     .dialog.side-drawer .form-grid{grid-template-columns:1fr;gap:16px}
+    .import-substeps{grid-template-columns:1fr}
+    .import-download-panel{align-items:flex-start;flex-wrap:wrap}
+    .import-primary-action{width:100%}
     .item-row{grid-template-columns:1fr;gap:6px}
     .item-meta{text-align:left}
     .item-actions{justify-content:flex-start}
@@ -1355,24 +1373,102 @@ function openTypeTranslations(code){
 
 function openImport(){
   showModal(`
-    <div class="dialog-head"><div class="dialog-title">导入企业检查项</div><button class="close" data-close>${ico('x')}</button></div>
+    <div class="dialog-head"><div class="dialog-title">导入检查项</div><button class="close" data-close>${ico('x')}</button></div>
     <div class="dialog-body">
-      <div class="steps"><div class="step on"><b>1. 下载模板</b><span>企业检查项模板 V1</span></div><div class="step"><b>2. 上传文件</b><span>.xlsx ≤ 10MB</span></div><div class="step"><b>3. 校验预览</b><span>错误阻断</span></div><div class="step"><b>4. 确认导入</b><span>事务写入</span></div></div>
-      <div class="sheet-grid">
-        <div class="sheet"><b>填写说明</b><span>模板版本、字段规则、必填标识、示例行说明和 D365 产品组查询方式。</span></div>
-        <div class="sheet"><b>检查项数据</b><span>一行一个检查项，同时填写产品组、检查类型启用状态、类型、分组、检查项、标准和附件要求。</span></div>
-        <div class="sheet"><b>参考项</b><span>语言全称与代码映射、启用状态和附件取值范围。</span></div>
+      <div class="import-flow">
+        <section class="import-step action">
+          <div class="import-step-index">1</div>
+          <div class="import-step-main">
+            <div class="import-step-title"><b>下载模板</b><span class="badge tenant">先准备数据</span></div>
+            <div class="import-step-desc">下载企业检查项模板，按模板中的字段和示例行填写检查数据。</div>
+            <div class="import-substeps">
+              <div class="import-substep">模板包含检查类型、分组、检查项和检查标准</div>
+              <div class="import-substep">保留表头和必填字段，示例行不要作为业务数据导入</div>
+              <div class="import-substep">首次导入时编码可留空，由系统自动生成</div>
+            </div>
+            <div class="import-download-panel">
+              <span class="import-download-icon">${ico('download')}</span>
+              <div class="import-download-copy"><b>企业检查项导入模板 V1</b><span>Excel 模板，适用于当前企业检查项批量导入</span></div>
+              <button class="btn primary import-primary-action" id="dlTemplate">${ico('download')}下载模板</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="import-step action">
+          <div class="import-step-index">2</div>
+          <div class="import-step-main">
+            <div class="import-step-title"><b>导入数据（上传文件）</b><span class="badge tenant">选择文件</span></div>
+            <div class="import-step-desc">上传填写完成的 Excel 文件，系统将读取文件内容。</div>
+            <div class="import-upload-zone" id="importDropZone">
+              <span class="import-upload-icon">${ico('upload')}</span>
+              <b class="import-upload-title">拖拽 Excel 文件到此处，或点击选择文件</b>
+              <span class="import-upload-meta">支持 .xlsx / .xls，单文件不超过 10MB，最多 5000 条有效记录</span>
+              <div class="import-file-name" id="importFileName"></div>
+              <button class="btn primary import-primary-action" style="margin-top:14px" id="fakeUpload">${ico('upload')}选择文件</button>
+              <input id="importFile" type="file" accept=".xlsx,.xls" style="display:none">
+            </div>
+          </div>
+        </section>
+
+        <section class="import-step">
+          <div class="import-step-index">3</div>
+          <div class="import-step-main">
+            <div class="import-step-title"><b>校验数据</b><span class="sub-text">上传完成后执行</span></div>
+            <div class="import-substeps">
+              <div class="import-substep">校验必填字段、数据格式和重复数据</div>
+              <div class="import-substep">校验产品组 ID、检查类型完整性和层级关系</div>
+              <div class="import-substep">有错误时显示行号和原因，修正后重新上传</div>
+            </div>
+            <div class="import-validate-row">
+              <button class="btn" id="validateFile" disabled>开始校验</button>
+              <span class="sub-text">校验通过后才能确认导入</span>
+            </div>
+            <div class="validation" id="validation"><b>校验通过</b><br>新增检查项 4 条、更新 2 条、错误 0 条；检查类型完整性和产品组 ID 校验通过。</div>
+          </div>
+        </section>
+
+        <section class="import-step">
+          <div class="import-step-index">4</div>
+          <div class="import-step-main">
+            <div class="import-step-title"><b>确认导入</b><span class="sub-text">最后一步</span></div>
+            <div class="import-substeps">
+              <div class="import-substep">查看新增、更新和错误数量</div>
+              <div class="import-substep">确认后一次性写入检查项数据</div>
+              <div class="import-substep">导入完成后刷新检查项列表</div>
+            </div>
+          </div>
+        </section>
       </div>
-      <div class="info-box">导入范围固定为当前企业 <b>company_id=10086</b>，模板不允许填写公司 ID。首次导入不填写检查类型、分组、检查项和检查标准编码，由系统自动生成。</div>
-      <div class="upload-zone"><b>点击选择或拖拽文件到此处</b><span>支持 .xlsx，单次最多 5000 条有效记录</span><br><button class="btn primary" style="margin-top:12px" id="fakeUpload">选择文件</button></div>
-      <div class="validation" id="validation"><b>校验通过（演示）</b><br>检查类型新增 1、更新 0；检查项新增 4、更新 2；检查类型启用状态与层级完整性校验通过；错误 0。</div>
-      <div style="display:flex;gap:8px"><button class="btn" id="dlTemplate">${ico('download')}下载企业检查项模板</button><button class="btn" id="validateFile">仅校验</button></div>
     </div>
-    <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="confirmImport">确认导入</button></div>`,'wide');
+    <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="confirmImport" disabled>确认导入</button></div>`,'wide');
   $('dlTemplate').onclick=()=>toast('已生成企业检查项导入模板 V1');
-  $('fakeUpload').onclick=()=>{$('validation').classList.add('show');toast('已读取 企业检查项_20261104.xlsx')};
-  $('validateFile').onclick=()=>{$('validation').classList.add('show');toast('校验完成：错误 0 条')};
+  const fileInput=$('importFile');
+  const dropZone=$('importDropZone');
+  let selectedFile=null;
+  const selectFile=file=>{
+    if(!file) return;
+    if(!/\.(xlsx|xls)$/i.test(file.name)){toast('请选择 .xlsx 或 .xls 文件');return}
+    selectedFile=file;
+    $('importFileName').innerHTML=`${ico('check')}<span>${esc(file.name)}</span>`;
+    $('importFileName').classList.add('show');
+    $('validation').classList.remove('show');
+    $('validateFile').disabled=false;
+    $('confirmImport').disabled=true;
+  };
+  $('fakeUpload').onclick=e=>{e.stopPropagation();fileInput.click()};
+  dropZone.onclick=()=>fileInput.click();
+  fileInput.onchange=()=>selectFile(fileInput.files[0]);
+  ['dragenter','dragover'].forEach(type=>dropZone.addEventListener(type,e=>{e.preventDefault();dropZone.classList.add('drag')}));
+  ['dragleave','drop'].forEach(type=>dropZone.addEventListener(type,e=>{e.preventDefault();dropZone.classList.remove('drag')}));
+  dropZone.addEventListener('drop',e=>selectFile(e.dataTransfer.files[0]));
+  $('validateFile').onclick=()=>{
+    if(!selectedFile){toast('请先上传检查项文件');return}
+    $('validation').classList.add('show');
+    $('confirmImport').disabled=false;
+    toast('校验完成：错误 0 条');
+  };
   $('confirmImport').onclick=()=>{
+    if($('confirmImport').disabled)return;
     addLog('导入','检查项','6 条','企业检查项模板导入：新增 4 条、更新 2 条、错误 0 条','数据导入');
     closeModal();renderItems();toast('导入成功，共处理 6 条检查项');
   };
