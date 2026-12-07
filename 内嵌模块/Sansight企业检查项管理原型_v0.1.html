@@ -106,6 +106,8 @@
   .type-identity{min-width:0;flex:1}
   .type-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
   .type-title b{font-size:15px;color:var(--text)}
+  .type-title .product-group-name{font-size:19px;line-height:1.35;font-weight:700;color:var(--text)}
+  .check-type-pill{display:inline-flex;align-items:center;height:24px;padding:0 9px;border-radius:5px;background:#F2F4F7;color:#344054;font-size:12.5px;font-weight:600;white-space:nowrap}
   .kind-label{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:4px;background:var(--primary-bg);color:var(--primary);font-size:11px;font-weight:600}
   .type-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:12px;color:var(--text-3)}
   .type-stats{display:flex;align-items:center;gap:14px;white-space:nowrap;color:var(--text-2);font-size:12px}
@@ -682,11 +684,11 @@ function renderItems(){
       <div class="type-head" data-toggle-type="${esc(t.code)}">
         <span class="type-chevron${typeOpen?' open':''}">›</span>
         <div class="type-identity">
-          <div class="type-title"><span class="kind-label">检查类型</span><b>${esc(t.name)}</b>
+          <div class="type-title"><span class="kind-label">产品组</span><b class="product-group-name">${esc(t.productGroupName)}</b>
+            <span class="check-type-pill">检查类型 · ${esc(t.name)}</span>
             <span class="badge ${typeOff?'off':'ok'}">${typeOff?'已禁用':'已启用'}</span>
           </div>
           <div class="type-meta">
-            <span>产品组 ${esc(t.productGroupName)}</span>
             <span>源语言 ${esc(t.sourceLanguage||'简体中文')}</span>
           </div>
         </div>
@@ -747,7 +749,7 @@ function renderSystemTemplates(){
         <div class="type-identity">
           <div class="type-title">
             <span class="kind-label">产品组</span>
-            <b>${esc(product.productGroupName)}</b>
+            <b class="product-group-name">${esc(product.productGroupName)}</b>
             <span class="code">${esc(product.productGroupId)}</span>
             <span class="badge tenant">示例数据</span>
           </div>
