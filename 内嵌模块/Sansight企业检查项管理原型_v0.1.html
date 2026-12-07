@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SanVIST 企业检查项管理原型</title>
-<script src="../shared/product-groups.js"></script>
+<script src="../../../shared/product-groups.js"></script>
 <style>
   :root{
     --primary:#C6000B;
@@ -311,7 +311,6 @@
 
     <div class="tabs" id="checkItemsTabs">
       <button class="tab on" data-tab="items">检查项</button>
-      <button class="tab" data-tab="system">参考模板</button>
       <button class="tab" data-tab="logs">操作日志</button>
     </div>
 
@@ -388,19 +387,6 @@
           <table class="lookup-table">
             <thead><tr><th>产品组</th><th>产品组 ID</th></tr></thead>
             <tbody id="pgBody"></tbody>
-          </table>
-        </div>
-      </div>
-    </section>
-
-    <section id="systemPane" class="hidden">
-      <div class="info-box" style="margin-bottom:12px"><b>系统模板仅作参考：</b>由平台后管维护，企业不能编辑或覆盖。企业可查看标准格式并下载参考，再按自己的设备、车型、检查部位和检查标准维护本企业检查项。</div>
-      <div class="card">
-        <div class="toolbar"><b>平台内置检查模板</b><span class="summary">只读参考与下载</span><span class="spacer"></span><span class="badge system">来源：SYSTEM</span></div>
-        <div class="table-scroll">
-          <table>
-            <thead><tr><th style="width:240px">产品组</th><th style="width:180px">检查类型</th><th style="width:100px" class="center">检查项数</th><th style="width:100px">来源</th><th style="width:120px">操作</th></tr></thead>
-            <tbody id="systemBody"></tbody>
           </table>
         </div>
       </div>
@@ -498,12 +484,6 @@ let groups = [
 ];
 const expandedTypeCodes = new Set(types.filter(t=>t.status==='normal').slice(0,1).map(t=>t.code));
 const expandedGroupKeys = new Set();
-
-let systemTemplates = [
-  {id:'SYS1',name:'日检',productGroupId:'AK',productGroupName:'电动自卸车',itemCount:11},
-  {id:'SYS2',name:'周检',productGroupId:'28',productGroupName:'挖掘机',itemCount:8},
-  {id:'SYS3',name:'月检',productGroupId:'42',productGroupName:'塔机',itemCount:6}
-];
 
 let logs = [
   {time:'2026-11-04 09:22:18',user:'王晓明',action:'编辑',object:'检查项',code:'IT200001',summary:'检查标准：补充“冷机状态”描述',source:'页面操作'},
@@ -699,14 +679,6 @@ function renderItems(){
   }).join('');
 }
 
-function renderSystemTemplates(){
-  $('systemBody').innerHTML=systemTemplates.map(x=>`<tr>
-    <td><div class="two-line"><span class="main-text">${esc(x.productGroupName)}</span><span class="code">${esc(x.productGroupId)}</span></div></td>
-    <td>${esc(x.name)}</td><td class="center">${x.itemCount}</td><td><span class="badge system">SYSTEM</span></td>
-    <td><button class="link" data-system-download="${x.id}">下载参考</button></td>
-  </tr>`).join('');
-}
-
 function renderLogs(){
   const action=$('logAction').value;
   const object=$('logObject').value;
@@ -730,10 +702,8 @@ function switchTab(tab){
   $('checkItemsTabs').classList.remove('hidden');
   document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab));
   $('itemsPane').classList.toggle('hidden',tab!=='items');
-  $('systemPane').classList.toggle('hidden',tab!=='system');
   $('logsPane').classList.toggle('hidden',tab!=='logs');
   if(tab==='logs') renderLogs();
-  else if(tab==='system') renderSystemTemplates();
   else renderItems();
 }
 
@@ -742,7 +712,6 @@ function showProductGroupPage(){
   $('checkItemsHead').classList.add('hidden');
   $('checkItemsTabs').classList.add('hidden');
   $('itemsPane').classList.add('hidden');
-  $('systemPane').classList.add('hidden');
   $('logsPane').classList.add('hidden');
   $('productGroupPane').classList.remove('hidden');
   renderProductGroupPage();
@@ -824,12 +793,12 @@ function exportTranslationSource(typeCode=''){
 
 function openProductLookup(){
   showModal(`
-    <div class="dialog-head"><div class="dialog-title">D3.05 产品组查询</div><button class="close" data-close>${ico('x')}</button></div>
+    <div class="dialog-head"><div class="dialog-title">D365 产品组查询</div><button class="close" data-close>${ico('x')}</button></div>
     <div class="dialog-body">
-      <div class="info-box"><b>用途：</b>查询产品组名称和 D3.05 产品组 ID。导入模板必须以“产品组 ID”作为稳定匹配键，名称用于人工核对。</div>
+      <div class="info-box"><b>用途：</b>查询产品组名称和 D365 产品组 ID。导入模板必须以“产品组 ID”作为稳定匹配键，名称用于人工核对。</div>
       <div class="product-search"><input class="inp" id="pgSearch" placeholder="搜索产品组名称 / ID / 事业部" style="flex:1"><button class="btn primary" id="pgSearchBtn">查询</button></div>
       <table class="lookup-table"><thead><tr><th>事业部</th><th>产品组名称</th><th>产品组 ID</th><th>编码</th><th>映射校验</th><th>同步时间</th><th>操作</th></tr></thead><tbody id="pgBody"></tbody></table>
-      <div class="hint">正式导入必须完成 D3.05 校验；D3.05 不可用、产品组 ID 不存在或名称与 ID 不匹配时阻断导入。</div>
+      <div class="hint">正式导入必须完成 D365 校验；D365 不可用、产品组 ID 不存在或名称与 ID 不匹配时阻断导入。</div>
     </div>`, 'wide');
   const draw=()=>{
     const q=($('pgSearch').value||'').trim().toLowerCase();
@@ -1317,7 +1286,7 @@ function openImport(){
     <div class="dialog-body">
       <div class="steps"><div class="step on"><b>1. 下载模板</b><span>企业检查项模板 V1</span></div><div class="step"><b>2. 上传文件</b><span>.xlsx ≤ 10MB</span></div><div class="step"><b>3. 校验预览</b><span>错误阻断</span></div><div class="step"><b>4. 确认导入</b><span>事务写入</span></div></div>
       <div class="sheet-grid">
-        <div class="sheet"><b>填写说明</b><span>模板版本、字段规则、必填标识、示例行说明和 D3.05 产品组查询方式。</span></div>
+        <div class="sheet"><b>填写说明</b><span>模板版本、字段规则、必填标识、示例行说明和 D365 产品组查询方式。</span></div>
         <div class="sheet"><b>检查项数据</b><span>一行一个检查项，同时填写产品组、检查类型启用状态、类型、分组、检查项、标准和附件要求。</span></div>
         <div class="sheet"><b>参考项</b><span>语言全称与代码映射、启用状态和附件取值范围。</span></div>
       </div>
@@ -1406,12 +1375,6 @@ $('itemTree').onclick=e=>{
     return;
   }
 };
-$('systemBody').onclick=e=>{
-  const btn=e.target.closest('[data-system-download]');
-  if(!btn)return;
-  const row=systemTemplates.find(x=>x.id===btn.dataset.systemDownload);
-  toast(`已下载「${row.productGroupName} · ${row.name}」参考模板`);
-};
 $('modalMask').onclick=e=>{if(e.target===$('modalMask'))closeModal()};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
 document.addEventListener('click',e=>{
@@ -1422,7 +1385,6 @@ document.addEventListener('click',e=>{
 renderDeviceFilterOptions();
 renderTypeOptions();
 renderItems();
-renderSystemTemplates();
 </script>
 </body>
 </html>
