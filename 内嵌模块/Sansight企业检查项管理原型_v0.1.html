@@ -499,20 +499,20 @@ const PRODUCT_GROUPS = (window.SANVIST_PRODUCT_GROUPS || []).map(x => ({
 }));
 
 let types = [
-  {code:'CT200001',name:'日检',productGroupId:'AK',productGroupName:'电动自卸车',deviceType:'电动自卸车',bu:'工车',sort:1,status:'normal'},
-  {code:'CT200002',name:'周检',productGroupId:'28',productGroupName:'挖掘机',deviceType:'挖掘机',bu:'重机',sort:2,status:'normal'},
-  {code:'CT200003',name:'月检',productGroupId:'42',productGroupName:'塔机',deviceType:'塔机',bu:'重起',sort:3,status:'disabled'}
+  {code:'CT200001',name:'日检',productGroupId:'AK',productGroupName:'电动自卸车',deviceType:'电动自卸车',bu:'工车',sourceLanguage:'简体中文',sort:1,status:'normal'},
+  {code:'CT200002',name:'周检',productGroupId:'28',productGroupName:'挖掘机',deviceType:'挖掘机',bu:'重机',sourceLanguage:'简体中文',sort:2,status:'normal'},
+  {code:'CT200003',name:'月检',productGroupId:'42',productGroupName:'塔机',deviceType:'塔机',bu:'重起',sourceLanguage:'简体中文',sort:3,status:'disabled'}
 ];
 
 let items = [
-  {id:1,ct:'CT200001',groupCode:'GP200001',group:'发动机',itemCode:'IT200001',name:'机油',standard:'每日检查，机油液位不得低于油标尺中线。',sourceLanguage:'中文',attach:1,sort:1,status:'normal',updated:'2026-11-03 16:20'},
-  {id:2,ct:'CT200001',groupCode:'GP200001',group:'发动机',itemCode:'IT200002',name:'防冻液',standard:'每日检查，防冻液液位不得低于水散观察孔中线。',sourceLanguage:'中文',attach:1,sort:2,status:'normal',updated:'2026-11-03 16:22'},
-  {id:3,ct:'CT200001',groupCode:'GP200002',group:'制动系统',itemCode:'IT200003',name:'行车制动',standard:'每日检查行车制动、驻车制动有效，无异响、无漏气。',sourceLanguage:'中文',attach:1,sort:3,status:'normal',updated:'2026-11-03 16:25'},
-  {id:4,ct:'CT200001',groupCode:'GP200003',group:'电气系统',itemCode:'IT200004',name:'灯光与喇叭',standard:'每日检查灯光、喇叭、蜂鸣器工作正常。',sourceLanguage:'中文',attach:0,sort:4,status:'normal',updated:'2026-11-03 16:28'},
-  {id:5,ct:'CT200002',groupCode:'GP200004',group:'液压系统',itemCode:'IT200005',name:'液压油位',standard:'每周检查液压油位不低于油标尺中线，观察油液颜色与气味。',sourceLanguage:'中文',attach:1,sort:1,status:'normal',updated:'2026-11-02 10:15'},
-  {id:6,ct:'CT200002',groupCode:'GP200005',group:'履带',itemCode:'IT200006',name:'履带张紧度',standard:'测量履带下垂量，确认左右两侧张紧度一致，无异常磨损。',sourceLanguage:'中文',attach:1,sort:2,status:'normal',updated:'2026-11-02 10:18'},
-  {id:7,ct:'CT200003',groupCode:'GP200006',group:'变幅机构',itemCode:'IT200007',name:'变幅钢丝绳',standard:'表面有润滑油、无锈蚀、无断丝断股，钢丝绳固定可靠。',sourceLanguage:'中文',attach:1,sort:1,status:'disabled',updated:'2026-10-28 09:10'},
-  {id:8,ct:'CT200003',groupCode:'GP200006',group:'变幅机构',itemCode:'IT200008',name:'变幅限位器',standard:'表面完整无破损，开关点功能测试正常。',sourceLanguage:'中文',attach:0,sort:2,status:'disabled',updated:'2026-10-28 09:12'}
+  {id:1,ct:'CT200001',groupCode:'GP200001',group:'发动机',itemCode:'IT200001',name:'机油',standard:'每日检查，机油液位不得低于油标尺中线。',attach:1,sort:1,status:'normal',updated:'2026-11-03 16:20'},
+  {id:2,ct:'CT200001',groupCode:'GP200001',group:'发动机',itemCode:'IT200002',name:'防冻液',standard:'每日检查，防冻液液位不得低于水散观察孔中线。',attach:1,sort:2,status:'normal',updated:'2026-11-03 16:22'},
+  {id:3,ct:'CT200001',groupCode:'GP200002',group:'制动系统',itemCode:'IT200003',name:'行车制动',standard:'每日检查行车制动、驻车制动有效，无异响、无漏气。',attach:1,sort:3,status:'normal',updated:'2026-11-03 16:25'},
+  {id:4,ct:'CT200001',groupCode:'GP200003',group:'电气系统',itemCode:'IT200004',name:'灯光与喇叭',standard:'每日检查灯光、喇叭、蜂鸣器工作正常。',attach:0,sort:4,status:'normal',updated:'2026-11-03 16:28'},
+  {id:5,ct:'CT200002',groupCode:'GP200004',group:'液压系统',itemCode:'IT200005',name:'液压油位',standard:'每周检查液压油位不低于油标尺中线，观察油液颜色与气味。',attach:1,sort:1,status:'normal',updated:'2026-11-02 10:15'},
+  {id:6,ct:'CT200002',groupCode:'GP200005',group:'履带',itemCode:'IT200006',name:'履带张紧度',standard:'测量履带下垂量，确认左右两侧张紧度一致，无异常磨损。',attach:1,sort:2,status:'normal',updated:'2026-11-02 10:18'},
+  {id:7,ct:'CT200003',groupCode:'GP200006',group:'变幅机构',itemCode:'IT200007',name:'变幅钢丝绳',standard:'表面有润滑油、无锈蚀、无断丝断股，钢丝绳固定可靠。',attach:1,sort:1,status:'disabled',updated:'2026-10-28 09:10'},
+  {id:8,ct:'CT200003',groupCode:'GP200006',group:'变幅机构',itemCode:'IT200008',name:'变幅限位器',standard:'表面完整无破损，开关点功能测试正常。',attach:0,sort:2,status:'disabled',updated:'2026-10-28 09:12'}
 ];
 let groups = [
   {ct:'CT200001',groupCode:'GP200001',group:'发动机',status:'normal'},
@@ -557,8 +557,10 @@ let languageState = [
   {code:'vi',name:'越南语',on:false,status:'未启用'},
   {code:'ms',name:'马来语',on:false,status:'未启用'}
 ];
-const SOURCE_LANGUAGE_OPTIONS=['中文','English','Bahasa Indonesia','Español','Português','Français','ไทย','العربية','Русский','Deutsch','Italiano','ខ្មែរ','한국어','Tiếng Việt','Bahasa Melayu'];
+const SOURCE_LANGUAGE_OPTIONS=['简体中文','English','Bahasa Indonesia','Español','Português','Français','ไทย','العربية','Русский','Deutsch','Italiano','ភាសាខ្មែរ','한국어','Tiếng Việt','Bahasa Melayu'];
 const sourceLanguageOptions=selected=>SOURCE_LANGUAGE_OPTIONS.map(name=>`<option value="${esc(name)}" ${name===selected?'selected':''}>${esc(name)}</option>`).join('');
+const SOURCE_LANGUAGE_BY_LOCALE={zh:'简体中文',en:'English',id:'Bahasa Indonesia',es:'Español',pt:'Português',fr:'Français',th:'ไทย',ar:'العربية',ru:'Русский',de:'Deutsch',it:'Italiano',km:'ភាសាខ្មែរ',ko:'한국어',vi:'Tiếng Việt',ms:'Bahasa Melayu'};
+const currentSystemSourceLanguage=()=>SOURCE_LANGUAGE_BY_LOCALE[(navigator.language||'en').toLowerCase().split('-')[0]]||'English';
 
 const $ = id => document.getElementById(id);
 const typeByCode = code => types.find(t=>t.code===code);
@@ -679,10 +681,12 @@ function renderItems(){
           </div>
           <div class="type-meta">
             <span>产品组 ${esc(t.productGroupName)}</span>
+            <span>源语言 ${esc(t.sourceLanguage||'简体中文')}</span>
           </div>
         </div>
         <div class="type-stats"><span><b>${visibleGroups.length}</b> 分组</span><span><b>${visibleGroups.reduce((n,g)=>n+g.items.length,0)}</b> 检查项</span></div>
         <div class="type-actions">
+          <button class="btn sm" data-edit-type="${esc(t.code)}">编辑</button>
           <button class="btn sm" data-type-i18n="${esc(t.code)}">${ico('globe')}译文</button>
           <button class="btn sm" data-type-status="${esc(t.code)}">${typeOff?'启用':'禁用'}</button>
         </div>
@@ -859,7 +863,7 @@ function exportItems(){
   filteredItems().forEach(it=>{
     const t=typeByCode(it.ct);
     rows.push([
-      t.productGroupId,t.productGroupName,it.sourceLanguage||'中文',t.code,t.name,t.status==='disabled'?'禁用':'启用',
+      t.productGroupId,t.productGroupName,t.sourceLanguage||'简体中文',t.code,t.name,t.status==='disabled'?'禁用':'启用',
       it.groupCode,it.group,it.itemCode,it.name,'ST'+it.itemCode.slice(2),it.standard,
       it.attach?'是':'否'
     ]);
@@ -878,7 +882,7 @@ function exportTranslationSource(typeCode=''){
       ['检查项',it.itemCode,it.name,t.productGroupId],
       ['检查标准','ST'+it.itemCode.slice(2),it.standard,t.productGroupId]
     ];
-    sources.forEach(([type,code,text,pg])=>rows.push([pg,type==='检查类型'?code:'',type==='分组'?code:'',type==='检查项'?code:'',type==='检查标准'?code:'',it.sourceLanguage||'中文',text,'','','v1']));
+    sources.forEach(([type,code,text,pg])=>rows.push([pg,type==='检查类型'?code:'',type==='分组'?code:'',type==='检查项'?code:'',type==='检查标准'?code:'',t.sourceLanguage||'简体中文',text,'','','v1']));
   });
   downloadCsv('企业检查项翻译源数据_10086.csv',rows);
   toast('已导出翻译源数据，编码用于回传匹配');
@@ -907,10 +911,12 @@ function productOptions(selected=''){
 }
 
 function confirmImpact(title,objectType,code,objectName,changes,onConfirm){
+  const sourceLanguageChanged=changes.some(c=>c.k==='源语言');
   showDrawer(`
     <div class="dialog-head"><div class="dialog-title">${esc(title)}</div><button class="close" data-close>${ico('x')}</button></div>
     <div class="dialog-body">
       <div class="warn-box">保存后将更新企业检查项配置。正在提交和已经提交的检查结果保持提交时快照，不受本次变更影响；后续新建检查使用更新后的数据。</div>
+      ${sourceLanguageChanged?'<div class="warn-box"><b>源语言将被修改：</b>当前检查类型下现有目标语言译文将标记为待重新翻译、待确认。</div>':''}
       <table class="lookup-table"><thead><tr><th style="width:120px">字段</th><th>变更前</th><th>变更后</th></tr></thead>
         <tbody>${changes.length?changes.map(c=>`<tr>
           <td>${esc(c.k)}</td><td>${esc(c.o||'空')}</td><td>${esc(c.n||'空')}</td>
@@ -925,26 +931,32 @@ function confirmImpact(title,objectType,code,objectName,changes,onConfirm){
   };
 }
 
-function openTypeForm(){
-  let selectedProduct=null;
+function openTypeForm(typeCode=null){
+  const editing=typeCode?typeByCode(typeCode):null;
+  let selectedProduct=editing?{name:editing.productGroupName,id:editing.productGroupId}:null;
+  const initialSourceLanguage=editing?.sourceLanguage||currentSystemSourceLanguage();
   showDrawer(`
-    <div class="dialog-head"><div class="dialog-title">新增检查类型</div><button class="close" data-close>${ico('x')}</button></div>
+    <div class="dialog-head"><div class="dialog-title">${editing?'编辑检查类型':'新增检查类型'}</div><button class="close" data-close>${ico('x')}</button></div>
     <div class="dialog-body">
       <div class="form-grid">
         <div class="form-item"><label>产品组<em>*</em></label>
           <div class="combo-search">
-            <input class="inp" id="typePgName" autocomplete="off" placeholder="输入或选择产品组">
+            <input class="inp" id="typePgName" autocomplete="off" value="${selectedProduct?esc(selectedProduct.name):''}" placeholder="输入或选择产品组" ${editing?'readonly':''}>
             <div class="combo-menu hidden" id="typePgNameMenu"><div id="typePgNameResults"></div></div>
           </div>
         </div>
         <div class="form-item"><label>产品组 ID<em>*</em></label>
           <div class="combo-search">
-            <input class="inp" id="typePgId" autocomplete="off" placeholder="输入或选择产品组 ID">
+            <input class="inp" id="typePgId" autocomplete="off" value="${selectedProduct?esc(String(selectedProduct.id)):''}" placeholder="输入或选择产品组 ID" ${editing?'readonly':''}>
             <div class="combo-menu hidden" id="typePgIdMenu"><div id="typePgIdResults"></div></div>
           </div>
         </div>
-        <div class="form-item full"><label>检查类型名称<em>*</em></label><input class="inp" id="typeName" placeholder="如：日检、周检、专项检查"></div>
-        <div class="form-item"><label>排序</label><input class="inp" id="typeSort" type="number" min="1" value="${types.length+1}"></div>
+        <div class="form-item full"><label>检查类型名称<em>*</em></label><input class="inp" id="typeName" value="${editing?esc(editing.name):''}" placeholder="如：日检、周检、专项检查"></div>
+        <div class="form-item full"><label>源语言<em>*</em></label>
+          <select class="inp" id="typeSourceLanguage">${sourceLanguageOptions(initialSourceLanguage)}</select>
+          <span class="hint">源语言表示当前检查类型及其下所有分组、检查项和检查标准使用的原文语言，不是系统界面语言。默认跟随当前系统语言；如果实际录入内容不是该语言，请修改。分组和检查项自动继承，不单独填写。</span>
+        </div>
+        <div class="form-item"><label>排序</label><input class="inp" id="typeSort" type="number" min="1" value="${editing?editing.sort:types.length+1}"></div>
       </div>
     </div>
     <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="saveType">保存</button></div>`);
@@ -981,6 +993,7 @@ function openTypeForm(){
   const bindLookup=(kind,inputId,menuId,resultId)=>{
     const input=$(inputId);
     input.onfocus=()=>{
+      if(editing)return;
       if(selectedProduct){
         selectedProduct=null;
         $('typePgName').value='';
@@ -993,6 +1006,7 @@ function openTypeForm(){
       $(menuId).classList.remove('hidden');
     };
     input.oninput=()=>{
+      if(editing)return;
       selectedProduct=null;
       $('typePgName').readOnly=false;
       $('typePgId').readOnly=false;
@@ -1017,22 +1031,40 @@ function openTypeForm(){
   $('saveType').onclick=()=>{
     const name=$('typeName').value.trim(); if(!name){toast('请填写检查类型名称');return}
     if(!selectedProduct) return toast('请选择产品组或产品组 ID');
-    const duplicate=types.some(t=>String(t.productGroupId)===String(selectedProduct.id)&&t.name.trim().toLowerCase()===name.toLowerCase());
+    const sourceLanguage=$('typeSourceLanguage').value;
+    if(!sourceLanguage)return toast('请选择源语言');
+    const duplicate=types.some(t=>t.code!==editing?.code&&String(t.productGroupId)===String(selectedProduct.id)&&t.name.trim().toLowerCase()===name.toLowerCase());
     if(duplicate) return toast('该产品组下已存在同名检查类型，请修改名称');
     const p=selectedProduct;
     const sort=Number($('typeSort').value)||types.length+1;
+    if(editing){
+      const changes=[];
+      if(editing.name!==name)changes.push({k:'检查类型名称',o:editing.name,n:name});
+      if((editing.sourceLanguage||'简体中文')!==sourceLanguage)changes.push({k:'源语言',o:editing.sourceLanguage||'简体中文',n:sourceLanguage});
+      if(editing.sort!==sort)changes.push({k:'排序',o:String(editing.sort),n:String(sort)});
+      confirmImpact('确认保存检查类型变更','检查类型',editing.code,name,changes,()=>{
+        editing.name=name;
+        editing.sourceLanguage=sourceLanguage;
+        editing.sort=sort;
+        addLog('编辑','检查类型',editing.code,changes.length?changes.map(c=>c.k).join('、'):'无字段变更');
+        renderTypeOptions(); renderItems(); closeModal();
+        toast(changes.length?`已保存，${changes.length} 项字段变更`:'未检测到字段变化');
+      });
+      return;
+    }
     confirmImpact('确认新增检查类型','检查类型','',name,[
       {k:'产品组',o:'',n:`${p.name} · ${p.id}`},
       {k:'检查类型名称',o:'',n:name},
+      {k:'源语言',o:'',n:sourceLanguage},
       {k:'排序',o:'',n:String(sort)},
       {k:'初始状态',o:'',n:'禁用'}
     ],()=>{
       const code=nextCode('CT',types.map(t=>t.code));
-      types.push({code,name,productGroupId:p.id,productGroupName:p.name,deviceType:p.name,bu:'—',sort,status:'disabled'});
+      types.push({code,name,productGroupId:p.id,productGroupName:p.name,deviceType:p.name,bu:'—',sourceLanguage,sort,status:'disabled'});
       expandedTypeCodes.add(code);
-      addLog('新增','检查类型',code,`新增检查类型“${name}”，产品组：${p.name}`);
+      addLog('新增','检查类型',code,`新增检查类型“${name}”，源语言：${sourceLanguage}`);
       renderTypeOptions(); renderItems(); closeModal();
-      toast(`已新增检查类型“${name}”，默认禁用`);
+      toast(`已新增检查类型“${name}”，默认禁用；源语言：${sourceLanguage}`);
     });
   };
 }
@@ -1059,7 +1091,6 @@ function openItemForm(id=null,presetTypeCode='',presetGroupCode=''){
     const editGroups=groups.filter(g=>g.ct===it.ct);
     const editType=typeByCode(it.ct);
     const editProduct={name:editType.productGroupName,id:editType.productGroupId};
-    const sourceLanguage=it.sourceLanguage||'中文';
     const history=logs.filter(x=>x.code===it.itemCode).slice().sort((a,b)=>b.time.localeCompare(a.time)).slice(0,3);
     showDrawer(`
       <div class="dialog-head"><div class="dialog-title">编辑检查项</div><button class="close" data-close>${ico('x')}</button></div>
@@ -1072,10 +1103,6 @@ function openItemForm(id=null,presetTypeCode='',presetGroupCode=''){
               ${editGroups.map(g=>`<option value="${esc(g.groupCode)}" ${g.groupCode===it.groupCode?'selected':''}>${esc(g.group)}</option>`).join('')}
             </select>
             <span class="hint">编辑检查项时可调整所属分组；如需添加新分组，请从“新增检查项”流程中操作。</span>
-          </div>
-          <div class="form-item full"><label>源语言<em>*</em></label>
-            <select class="inp" id="itemSourceLanguage">${sourceLanguageOptions(sourceLanguage)}</select>
-            <span class="hint">修改源语言后，现有目标语言译文需要重新翻译并确认。</span>
           </div>
           <div class="form-item full"><label>检查项名称<em>*</em></label><input class="inp" id="itemName" value="${esc(it.name)}" placeholder="如：机油液位"></div>
           <div class="form-item full"><label>检查标准<em>*</em></label><textarea class="inp" id="itemStandard" placeholder="填写检查位置、判断方法、阈值和异常判定">${esc(it.standard)}</textarea></div>
@@ -1091,7 +1118,6 @@ function openItemForm(id=null,presetTypeCode='',presetGroupCode=''){
     $('swAttach').onclick=()=>$('swAttach').classList.toggle('on');
     $('saveItem').onclick=()=>{
       const target=editGroups.find(g=>g.groupCode===$('itemGroupSelect').value);
-      const nextSourceLanguage=$('itemSourceLanguage').value;
       const name=$('itemName').value.trim();
       const standard=$('itemStandard').value.trim();
       if(!target)return toast('请选择所属分组');
@@ -1103,7 +1129,6 @@ function openItemForm(id=null,presetTypeCode='',presetGroupCode=''){
       const sort=Number($('itemSort').value)||it.sort;
       const changes=[];
       if(target.groupCode!==it.groupCode)changes.push({k:'所属分组',o:it.group,n:target.group});
-      if(sourceLanguage!==nextSourceLanguage)changes.push({k:'源语言',o:sourceLanguage,n:nextSourceLanguage});
       if(it.name!==name)changes.push({k:'检查项名称',o:it.name,n:name});
       if(it.standard!==standard)changes.push({k:'检查标准',o:it.standard,n:standard.slice(0,60)+(standard.length>60?'…':'')});
       if(it.attach!==attach)changes.push({k:'是否附件',o:it.attach?'是':'否',n:attach?'是':'否'});
@@ -1111,7 +1136,6 @@ function openItemForm(id=null,presetTypeCode='',presetGroupCode=''){
       confirmImpact('确认保存检查项变更','检查项',it.itemCode,name,changes,()=>{
         it.groupCode=target.groupCode;
         it.group=target.group;
-        it.sourceLanguage=nextSourceLanguage;
         it.name=name;
         it.standard=standard;
         it.attach=attach;
@@ -1153,10 +1177,6 @@ function openItemForm(id=null,presetTypeCode='',presetGroupCode=''){
             <button class="btn" type="button" id="cancelNewGroup">取消</button>
           </div>
           <span class="hint" id="groupHint">先选择已有分组；没有合适的，再添加新分组。</span>
-        </div>
-        <div class="form-item full"><label>源语言<em>*</em></label>
-          <select class="inp" id="itemSourceLanguage">${sourceLanguageOptions('中文')}</select>
-          <span class="hint">默认中文；可选择中文、English 等语言全称作为原文语言。</span>
         </div>
         <div class="form-item full"><label>检查项名称<em>*</em></label><input class="inp" id="itemName" placeholder="如：机油液位"></div>
         <div class="form-item full"><label>检查标准<em>*</em></label><textarea class="inp" id="itemStandard" placeholder="填写检查位置、判断方法、阈值和异常判定"></textarea></div>
@@ -1301,8 +1321,6 @@ function openItemForm(id=null,presetTypeCode='',presetGroupCode=''){
     if(!t)return toast('请选择产品组下的检查类型');
     const group=groupsForType().find(g=>g.groupCode===$('itemGroupSelect').value);
     if(!group)return toast('请选择或新建所属分组');
-    const sourceLanguage=$('itemSourceLanguage').value;
-    if(!sourceLanguage)return toast('请选择源语言');
     const name=$('itemName').value.trim();
     const standard=$('itemStandard').value.trim();
     if(!name)return toast('请填写检查项名称');
@@ -1317,7 +1335,6 @@ function openItemForm(id=null,presetTypeCode='',presetGroupCode=''){
       itemCode:nextCode('IT',items.map(x=>x.itemCode)),
       name,
       standard,
-      sourceLanguage,
       attach:$('swAttach').classList.contains('on')?1:0,
       sort:Number($('itemSort').value)||1,
       status:'normal',
@@ -1400,7 +1417,7 @@ function openImport(){
             <div class="import-step-desc">下载企业检查项模板，按模板中的字段和示例行填写检查数据。</div>
             <div class="import-substeps">
               <div class="import-substep">模板包含检查类型、分组、检查项和检查标准</div>
-              <div class="import-substep">保留表头和必填字段，示例行不要作为业务数据导入</div>
+              <div class="import-substep">源语言按检查类型填写，同一检查类型所有行必须一致</div>
               <div class="import-substep">首次导入时编码可留空，由系统自动生成</div>
             </div>
             <div class="import-download-panel">
@@ -1534,6 +1551,8 @@ $('btnLogReset').onclick=()=>{$('logAction').value='';$('logObject').value='';$(
 $('itemTree').onclick=e=>{
   const add=e.target.closest('[data-add-item]');
   if(add){e.stopPropagation();openItemForm(null,add.dataset.addItem);return}
+  const editType=e.target.closest('[data-edit-type]');
+  if(editType){e.stopPropagation();openTypeForm(editType.dataset.editType);return}
   const typeI18n=e.target.closest('[data-type-i18n]');
   if(typeI18n){e.stopPropagation();openTypeTranslations(typeI18n.dataset.typeI18n);return}
   const typeStatus=e.target.closest('[data-type-status]');

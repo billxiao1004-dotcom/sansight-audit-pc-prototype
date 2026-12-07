@@ -1137,7 +1137,8 @@ function renderHierarchy(){
       + '<div class="type-identity"><div class="type-title"><span class="node-kind">检查类型</span><b>' + esc(t.name) + '</b></div>'
       + '<div class="type-meta"><span>产品组 ' + esc(t.deviceType) + '</span>'
       + '<span class="meta-sep">/</span><span>' + esc(buLabel(bu.code)) + '</span><span class="meta-sep">/</span><span>'
-      + (t.companyId != null ? '租户自定义' : '系统内置') + '</span></div></div>'
+      + (t.companyId != null ? '租户自定义' : '系统内置') + '</span><span class="meta-sep">/</span><span>源语言 '
+      + esc(t.sourceLanguage || '简体中文') + '</span></div></div>'
       + '<div class="type-stats"><span class="metric"><b>' + groupCount + '</b> 分组</span><span class="metric"><b>' + itemCount + '</b> 检查项</span></div>'
       + '<div class="type-state">' + state(typeOff) + '</div>'
       + '<div class="type-actions"><button class="btn sm" data-act="edit-type">' + icon('edit') + '编辑</button>'
@@ -1950,10 +1951,12 @@ function openModal(html, wide){
 const roField = (label, code) => '<div class="fi"><label>' + label + '<span class="hint">（系统生成，只读）</span></label>'
   + '<div class="ro">' + code + '<span class="cp" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + code + '\')">复制</span></div></div>';
 function confirmEditImpact(objType, code, name, changes, onConfirm){
+  const sourceLanguageChanged = changes.some(c => c.k === '源语言');
   openModal('<div class="dhd"><h3>确认保存变更</h3><span class="tag info code">' + code + '</span>'
     + '<button class="x" data-close>' + icon('x') + '</button></div>'
     + '<div class="dbd"><div class="notice w">' + icon('warn')
     + '<span>保存后将更新检查项配置。<b>正在提交和已经提交的检查不受影响</b>；之后新建或重新开始的检查将使用更新后的数据。</span></div>'
+    + (sourceLanguageChanged ? '<div class="notice w">' + icon('warn') + '<span><b>源语言将被修改：</b>当前检查类型下现有目标语言译文将标记为待重新翻译、待确认。</span></div>' : '')
     + '<table style="margin-top:12px"><thead><tr><th style="width:120px">字段</th><th>变更前</th><th>变更后</th></tr></thead><tbody>'
     + (changes.length ? changes.map(c => '<tr><td class="mut">' + esc(c.k) + '</td><td><span class="old">' + esc(c.o || '空')
       + '</span></td><td><span class="new">' + esc(c.n || '空') + '</span></td></tr>').join('')
@@ -1971,6 +1974,7 @@ function confirmEditImpact(objType, code, name, changes, onConfirm){
 function openTypeDrawer(t, bu, isNew){
   const products = (window.SANVIST_PRODUCT_GROUPS || []).map(x => ({name:x.name, id:x.id}));
   products.sort((a,b) => a.name.localeCompare(b.name, 'zh-CN'));
+  const initialSourceLanguage = isNew ? currentSystemSourceLanguage() : (t.sourceLanguage || '简体中文');
   let selectedProduct = !isNew ? products.find(x => x.name === t.deviceType && x.id === t.deviceGroup) || {
     name:t.deviceType, id:t.deviceGroup
   } : null;
@@ -1999,6 +2003,9 @@ function openTypeDrawer(t, bu, isNew){
     + '<div class="fi"><label>检查类型名称<em>*</em></label>'
     + '<input class="inp" id="ftName" list="dlName" value="' + esc(isNew ? '' : t.name) + '" placeholder="用户自定义，如 日检 / 上车随检">'
     + '<span class="hint" id="ftNameHint">同一产品组下检查类型名称必须唯一；相似名称会提示，完全同名会阻断保存。</span></div>'
+    + '<div class="fi full"><label>源语言<em>*</em></label><select class="inp" id="ftLang">'
+    + SOURCE_LANGUAGE_NAMES.map(name => '<option value="' + esc(name) + '"' + (name === initialSourceLanguage ? ' selected' : '') + '>' + esc(name) + '</option>').join('')
+    + '</select><span class="hint">源语言表示当前检查类型及其下所有分组、检查项和检查标准使用的原文语言，不是系统界面语言。默认跟随当前系统语言；如实际内容不是该语言，请在此修改。分组和检查项自动继承。</span></div>'
     + '<div class="fi"><label>排序</label><input class="inp" id="ftSort" type="number" value="' + (isNew ? 5 : t.sort) + '"></div>'
     + '</div>'
     + '<div class="notice i" style="margin-top:14px">' + icon('warn') + '<span>点击保存会先展示影响提示；确认后新建检查使用新配置，<b>正在提交和已提交的检查结果按快照展示，不受影响</b>。</span></div>'
@@ -2102,6 +2109,8 @@ function openTypeDrawer(t, bu, isNew){
     const name = $('#ftName').value.trim();
     if (!name) return toast('请填写检查类型名称');
     if (!selectedProduct) return toast('请从搜索结果中选择产品组');
+    const sourceLanguage = $('#ftLang').value;
+    if (!sourceLanguage) return toast('请选择源语言');
     const dev = selectedProduct.name, grp = selectedProduct.id;
     const buValue = isNew ? $('#ftBu').value : buLabel(bu.code);
     const duplicateType = allTypes().some(x => x.t !== t
@@ -2118,9 +2127,9 @@ function openTypeDrawer(t, bu, isNew){
         if (!BU_ORDER.includes(buValue)) BU_ORDER.push(buValue);
       }
       targetBu.types.push({ctCode:code, name, deviceType:dev, deviceGroup:grp, sort:+$('#ftSort').value||1,
-        scope:'SYSTEM', tenantId:null, companyId:null, groups:[], languages:[], trans:{}, itemCount:0, groupCount:0});
+        sourceLanguage, scope:'SYSTEM', tenantId:null, companyId:null, groups:[], languages:[], trans:{}, itemCount:0, groupCount:0});
       OFF.type.add(code);
-      addLog('新增','检查类型',code,name,[{k:'事业部',o:'',n:buValue},{k:'检查类型名称',o:'',n:name},{k:'产品组',o:'',n:dev},{k:'状态',o:'',n:'默认禁用'}]);
+      addLog('新增','检查类型',code,name,[{k:'事业部',o:'',n:buValue},{k:'检查类型名称',o:'',n:name},{k:'产品组',o:'',n:dev},{k:'源语言',o:'',n:sourceLanguage},{k:'状态',o:'',n:'默认禁用'}]);
       toast('已创建；默认禁用');
       SEL = code;
       EXP_T.add(code);
@@ -2133,9 +2142,10 @@ function openTypeDrawer(t, bu, isNew){
       const changes = [];
       if (t.name !== name) changes.push({k:'检查类型名称',o:t.name,n:name});
       if (t.deviceType !== dev) changes.push({k:'产品组',o:t.deviceType,n:dev});
+      if ((t.sourceLanguage || '简体中文') !== sourceLanguage) changes.push({k:'源语言',o:t.sourceLanguage || '简体中文',n:sourceLanguage});
       if (t.sort !== so) changes.push({k:'排序',o:String(t.sort),n:String(so)});
       confirmEditImpact('检查类型', t.ctCode, name, changes, () => {
-        t.name = name; t.deviceType = dev; t.deviceGroup = grp; t.sort = so; t.scope = 'SYSTEM'; t.companyId = null;
+        t.name = name; t.deviceType = dev; t.deviceGroup = grp; t.sourceLanguage = sourceLanguage; t.sort = so; t.scope = 'SYSTEM'; t.companyId = null;
         addLog('编辑','检查类型',t.ctCode,name,changes);
         closeAll(); render(); toast('已保存，' + changes.length + ' 项字段变更');
       });
@@ -2207,9 +2217,6 @@ function openItemDrawer(t, bu, g, it){
     return openNewItemDrawer(t.ctCode);
   }
   const isNew = !it;
-  const currentSourceLanguage = isNew ? (t.sourceLanguage || '中文') : (it.sourceLanguage || t.sourceLanguage || '中文');
-  const sourceLanguageSelect = SOURCE_LANGUAGE_NAMES.map(name =>
-    '<option value="' + esc(name) + '"' + (name === currentSourceLanguage ? ' selected' : '') + '>' + esc(name) + '</option>').join('');
   openDrawer('<div class="dhd"><h3>' + (isNew ? '新增检查项' : '编辑检查项') + '</h3>'
     + '<span class="tag info">' + esc(t.name) + ' · ' + esc(g.name) + '</span>'
     + '<button class="x" data-close>' + icon('x') + '</button></div>'
@@ -2222,8 +2229,6 @@ function openItemDrawer(t, bu, g, it){
     + '<select class="inp" id="fiGroup">' + t.groups.map(x => '<option value="' + x.gpCode + '"'
       + (x.gpCode === g.gpCode ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>'
     + '<span class="hint">编辑检查项时可调整所属分组；如需添加新分组，请从“新增检查项”流程中操作。</span></div>'
-    + '<div class="fi full"><label>源语言<em>*</em></label><select class="inp" id="fiLang">' + sourceLanguageSelect + '</select>'
-    + '<span class="hint">修改源语言后，现有目标语言译文需要重新翻译并确认。</span></div>'
     + '<div class="fi full"><label>检查项名称<em>*</em></label><input class="inp" id="fiName" value="' + esc(isNew ? '' : it.name) + '" placeholder="如 机油 / 变幅钢丝绳"></div>'
     + '<div class="fi full"><label>检查标准<em>*</em></label><textarea class="inp" id="fiStd" rows="4" placeholder="≤1000 字">' + esc(isNew ? '' : it.standard) + '</textarea>'
     + '<span class="hint">标准文案会直接展示在 APP 检查页；修改后新建检查立即生效，历史结果按快照不变。</span></div>'
@@ -2243,9 +2248,7 @@ function openItemDrawer(t, bu, g, it){
 
   const save = (more) => {
     const nextGp = $('#fiGroup').value;
-    const nextSourceLanguage = $('#fiLang').value;
     const name = $('#fiName').value.trim(), std = $('#fiStd').value.trim();
-    if (!nextSourceLanguage) return toast('请选择源语言');
     if (!name) return toast('请填写检查项名称');
     if (!std) return toast('检查标准不能为空');
     if (std.length > 1000) return toast('检查标准超过 1000 字');
@@ -2256,11 +2259,11 @@ function openItemDrawer(t, bu, g, it){
     if (isNew){
       const ic = nextCode('IT');
       g = target;
-      g.items.push({itCode:ic, stCode:nextCode('ST'), name, standard:std, sourceLanguage:nextSourceLanguage, attach:at, sort:so});
+      g.items.push({itCode:ic, stCode:nextCode('ST'), name, standard:std, attach:at, sort:so});
       t.itemCount = (t.itemCount||0) + 1;
       t.groupCount = t.groups.length;
       syncUnconfiguredTypes();
-      addLog('新增','检查项',ic,name,[{k:'所属分组',o:'',n:target.name},{k:'源语言',o:'',n:nextSourceLanguage},{k:'检查项名称',o:'',n:name},{k:'检查标准',o:'',n:std.slice(0,40)+(std.length>40?'…':'')}]);
+      addLog('新增','检查项',ic,name,[{k:'所属分组',o:'',n:target.name},{k:'检查项名称',o:'',n:name},{k:'检查标准',o:'',n:std.slice(0,40)+(std.length>40?'…':'')}]);
       toast('已创建 ' + ic + '；检查类型仍需手动启用');
       if (more){ openItemDrawer(t, bu, g, null); render(); return; }
       SEL = t.ctCode;
@@ -2268,7 +2271,6 @@ function openItemDrawer(t, bu, g, it){
     } else {
       const ch = [];
       if (target !== g) ch.push({k:'所属分组',o:g.name,n:target.name});
-      if (currentSourceLanguage !== nextSourceLanguage) ch.push({k:'源语言',o:currentSourceLanguage,n:nextSourceLanguage});
       if (it.name !== name) ch.push({k:'检查项名称',o:it.name,n:name});
       if (it.standard !== std) ch.push({k:'检查标准',o:it.standard,n:std.slice(0,60)+(std.length>60?'…':'')});
       if (it.attach !== at) ch.push({k:'是否附件',o:it.attach?'是':'否',n:at?'是':'否'});
@@ -2279,7 +2281,7 @@ function openItemDrawer(t, bu, g, it){
           if (idx >= 0) g.items.splice(idx, 1);
           target.items.push(it);
         }
-        it.name = name; it.standard = std; it.sourceLanguage = nextSourceLanguage; it.attach = at; it.sort = so;
+        it.name = name; it.standard = std; it.attach = at; it.sort = so;
         addLog('编辑','检查项',it.itCode,name,ch);
         closeAll(); render(); toast('已保存，' + ch.length + ' 项字段变更');
       });
@@ -2537,7 +2539,7 @@ function doExport(){
   const typeN = new Set(res.map(x => x.t.ctCode)).size;
   const itemN = res.length;
   for (const {bu, t, g, it} of res)
-    rows.push([buLabel(bu.code), t.deviceType, t.deviceGroup, it.sourceLanguage || t.sourceLanguage || '中文',
+    rows.push([buLabel(bu.code), t.deviceType, t.deviceGroup, t.sourceLanguage || '简体中文',
       t.name, isOff('type', t.ctCode) ? '禁用' : '启用', t.ctCode, g.name, g.gpCode, it.name, it.itCode, it.standard, it.stCode,
       it.attach ? '是' : '否', '更新']);
   const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -2555,7 +2557,7 @@ function doExport(){
     ['模板版本','V1.0'],
     ['适用系统','SanVIST 后管平台'],
     ['必填标识','字段名后的星号 * 表示必填；没有星号的字段为非必填。'],
-    ['语言填写','源语言填写中文、English 等完整名称，不填写系统语言代码。'],
+    ['语言填写','源语言填写简体中文、English 等完整名称，不填写系统语言代码。'],
     ['示例行','检查项数据第 2 行为浅色示例，请按实际数据替换或删除后再导入。'],
     ['参考项','请使用“参考项”Sheet 中的语言全称、附件取值和操作类型。']
   ];
@@ -2699,7 +2701,7 @@ const SIMP_FIELDS = {
   operation: {label:'操作类型', required:false, aliases:['操作类型','操作']}
 };
 const SIMP_LANGUAGE_NAMES = [
-  ['中文','简体中文','zh_CN','源语言/目标语言'],
+  ['简体中文','简体中文','zh_CN','源语言/目标语言'],
   ['English','英语','en','源语言/目标语言'],
   ['Bahasa Indonesia','印尼语','id','源语言/目标语言'],
   ['Español','西班牙语','es','源语言/目标语言'],
@@ -2716,6 +2718,8 @@ const SIMP_LANGUAGE_NAMES = [
   ['Bahasa Melayu','马来语','ms','源语言/目标语言']
 ];
 const SOURCE_LANGUAGE_NAMES = SIMP_LANGUAGE_NAMES.map(row => row[0]);
+const SOURCE_LANGUAGE_BY_LOCALE = {zh:'简体中文',en:'English',id:'Bahasa Indonesia',es:'Español',pt:'Português',fr:'Français',th:'ไทย',ar:'العربية',ru:'Русский',de:'Deutsch',it:'Italiano',km:'ភាសាខ្មែរ',ko:'한국어',vi:'Tiếng Việt',ms:'Bahasa Melayu'};
+const currentSystemSourceLanguage = () => SOURCE_LANGUAGE_BY_LOCALE[(navigator.language || 'en').toLowerCase().split('-')[0]] || 'English';
 
 function simpHeader(v){
   return String(v == null ? '' : v)
@@ -2807,6 +2811,8 @@ function simpValidate(parsed, replaceMode){
     for (const [key,d] of Object.entries(SIMP_FIELDS)){
       if (d.required && !row[key]) addErr(d.label,'必填项为空');
     }
+    if (row.sourceLanguage === '中文') row.sourceLanguage = '简体中文';
+    if (row.sourceLanguage && !SOURCE_LANGUAGE_NAMES.includes(row.sourceLanguage)) addErr('源语言','语言名称不在15种系统语言范围内');
     let attach = null;
     const av = row.attach.toLowerCase();
     if (['是','1','true','y','yes'].includes(av)) attach = 1;
@@ -2837,7 +2843,8 @@ function simpValidate(parsed, replaceMode){
       const st = typeState.get(tk);
       if (st && row.ctCode && st.ctCode && row.ctCode !== st.ctCode) addErr('检查类型编码','同一产品组下同名检查类型出现不同编码');
       if (st && st.typeEnabled !== row.typeEnabled) addErr('检查类型启用状态','同一检查类型的多行启用状态不一致');
-      if (!st) typeState.set(tk,{ctCode:row.ctCode || '',typeEnabled:row.typeEnabled});
+      if (st && st.sourceLanguage !== row.sourceLanguage) addErr('源语言','同一检查类型的多行源语言必须一致');
+      if (!st) typeState.set(tk,{ctCode:row.ctCode || '',typeEnabled:row.typeEnabled,sourceLanguage:row.sourceLanguage});
       else if (!st.ctCode && row.ctCode) st.ctCode = row.ctCode;
     }
     if (gk){
@@ -2906,7 +2913,7 @@ async function simpHandleFile(file){
 function simpDownloadTemplate(){
   if (typeof XLSX === 'undefined') return toast('Excel 解析组件未加载，请联网刷新后重试');
   const headers = ['事业部*','产品组名称*','产品组ID*','源语言*','检查类型名称*','检查类型启用状态*','检查类型编码','分组名称*','分组编码','检查项名称*','检查项编码','检查标准*','检查标准编码','是否必须附件*','操作类型'];
-  const sample = ['重企事业部','塔机','42','中文','上车随检','启用','','变幅机构','','变幅钢丝绳','','表面有润滑油、无锈蚀；无散股，无断丝断股；是否张紧；无乱绳、跳槽、与结构件干涉现象；钢丝绳固定可靠','','是','新增'];
+  const sample = ['重企事业部','塔机','42','简体中文','上车随检','启用','','变幅机构','','变幅钢丝绳','','表面有润滑油、无锈蚀；无散股，无断丝断股；是否张紧；无乱绳、跳槽、与结构件干涉现象；钢丝绳固定可靠','','是','新增'];
   const data = [headers,sample];
   data[1][16] = '示例行：请按实际数据替换或删除后再导入';
   const ws = XLSX.utils.aoa_to_sheet(data);
@@ -2960,9 +2967,10 @@ function simpApplyImport(){
     }
     let type = row.ctCode ? bu.types.find(t => t.ctCode === row.ctCode) : bu.types.find(t =>
       String(t.deviceGroup) === String(row.productId) && t.name.trim().toLowerCase() === row.typeName.trim().toLowerCase());
+    if (type && (type.sourceLanguage || '简体中文') !== row.sourceLanguage) addErr('源语言','与已有检查类型的源语言不一致');
     if (!type){
       type = {ctCode:nextCode('CT'),name:row.typeName,deviceType:row.productNameCanonical,deviceGroup:String(row.productId),
-        sourceLanguage:row.sourceLanguage || '中文',sort:bu.types.length+1,scope:'SYSTEM',tenantId:null,companyId:null,
+        sourceLanguage:row.sourceLanguage || '简体中文',sort:bu.types.length+1,scope:'SYSTEM',tenantId:null,companyId:null,
         groups:[],languages:[],trans:{},itemCount:0,groupCount:0};
       bu.types.push(type); created.types++;
     }
@@ -2974,10 +2982,10 @@ function simpApplyImport(){
     }
     let item = row.itCode ? group.items.find(it => it.itCode === row.itCode) : null;
     if (!item){
-      item = {itCode:nextCode('IT'),stCode:nextCode('ST'),name:row.itemName,standard:row.standard,sourceLanguage:row.sourceLanguage||type.sourceLanguage||'中文',attach:row.attach,sort:group.items.length+1};
+      item = {itCode:nextCode('IT'),stCode:nextCode('ST'),name:row.itemName,standard:row.standard,attach:row.attach,sort:group.items.length+1};
       group.items.push(item); created.items++;
     }else{
-      item.name=row.itemName; item.standard=row.standard; item.sourceLanguage=row.sourceLanguage||type.sourceLanguage||'中文'; item.attach=row.attach;
+      item.name=row.itemName; item.standard=row.standard; item.attach=row.attach;
     }
     type.itemCount = type.groups.reduce((n,g)=>n+g.items.length,0);
     type.groupCount = type.groups.length;
