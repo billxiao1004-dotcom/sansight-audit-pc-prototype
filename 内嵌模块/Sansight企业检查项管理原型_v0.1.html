@@ -1,0 +1,1428 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SanVIST 企业检查项管理原型</title>
+<script src="../shared/product-groups.js"></script>
+<style>
+  :root{
+    --primary:#C6000B;
+    --primary-bg:#FFE8E6;
+    --text:#1F2329;
+    --text-2:#5B6472;
+    --text-3:#8A93A3;
+    --border:#E2E6EC;
+    --head:#F5F7FA;
+    --bg:#F3F5F8;
+    --blue:#2563EB;
+    --blue-bg:#EAF1FF;
+    --green:#059669;
+    --green-bg:#EAF8F2;
+    --orange:#D97706;
+    --orange-bg:#FFF5E6;
+    --red:#D92D20;
+    --shadow:0 12px 32px rgba(21,31,54,.12);
+    --radius:8px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    color:var(--text);
+    background:var(--bg);
+    font-size:13px;
+    overflow:hidden;
+  }
+  button,input,select,textarea{font:inherit}
+  button{border:0;background:none;cursor:pointer;color:inherit}
+  input,select,textarea{color:var(--text)}
+  input::placeholder,textarea::placeholder{color:#A2AAB7}
+  svg{display:block}
+  .icon{width:16px;height:16px;flex:none}
+  .topbar{
+    height:54px;background:#fff;border-bottom:1px solid var(--border);
+    display:flex;align-items:center;padding:0 18px;gap:10px;position:relative;z-index:20;
+  }
+  .brand{display:flex;align-items:center;gap:9px;font-weight:700}
+  .brand-mark{width:28px;height:28px;border-radius:7px;background:var(--primary);color:#fff;display:grid;place-items:center;font-size:15px}
+  .env{font-size:11px;color:var(--text-3);border:1px solid var(--border);border-radius:10px;padding:2px 7px}
+  .topbar .spacer{flex:1}
+  .user{display:flex;align-items:center;gap:8px;color:var(--text-2)}
+  .avatar{width:28px;height:28px;border-radius:50%;background:var(--primary-bg);color:var(--primary);display:grid;place-items:center;font-weight:700}
+  .layout{display:flex;height:calc(100vh - 54px)}
+  .sidebar{width:196px;flex:none;background:#fff;border-right:1px solid var(--border);padding:12px 8px;overflow:auto}
+  .side-title{font-size:11px;color:var(--text-3);padding:8px 12px 5px}
+  .side-item{display:flex;align-items:center;gap:8px;height:36px;padding:0 10px;border-radius:6px;color:var(--text-2)}
+  .side-item.on{background:var(--primary-bg);color:var(--primary);font-weight:600}
+  .side-child{padding-left:32px}
+  .main{flex:1;min-width:0;overflow:auto;padding:18px 22px 36px;display:flex;flex-direction:column;gap:14px}
+  .crumb{font-size:12px;color:var(--text-3)}
+  .page-head{display:flex;align-items:center;gap:18px;padding:16px 18px;background:#fff;border:1px solid var(--border);border-radius:var(--radius)}
+  .title-wrap{min-width:0}
+  h1{font-size:19px;font-weight:700;line-height:1.35}
+  .sub{margin-top:5px;font-size:12.5px;color:var(--text-2);line-height:1.6}
+  .context{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:8px}
+  .badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:5px;font-size:11.5px;font-weight:600}
+  .badge.tenant{background:var(--blue-bg);color:var(--blue)}
+  .badge.system{background:var(--orange-bg);color:var(--orange)}
+  .badge.ok{background:var(--green-bg);color:var(--green)}
+  .badge.off{background:#F3F4F6;color:#667085}
+  .actions{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;max-width:760px}
+  .btn{height:34px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;transition:.15s}
+  .btn:hover{border-color:#B9C0CC;background:#FBFCFD}
+  .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
+  .btn.primary:hover{background:#AD0812}
+  .btn.subtle{background:var(--head)}
+  .btn.danger{color:var(--red);border-color:#F0C8C5;background:#FFF7F6}
+  .btn.sm{height:28px;padding:0 9px;font-size:12px}
+  .tabs{display:flex;align-items:center;gap:22px;background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:0 14px;height:44px}
+  .tab{height:44px;display:flex;align-items:center;border-bottom:2px solid transparent;color:var(--text-2);font-weight:500}
+  .tab.on{color:var(--primary);border-bottom-color:var(--primary);font-weight:600}
+  .filter-panel{background:#fff;border:1px solid var(--border);border-radius:var(--radius);padding:12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .field{display:flex;align-items:center;gap:7px;min-width:0}
+  .field label{font-size:12px;color:var(--text-2);white-space:nowrap}
+  .inp{height:34px;border:1px solid var(--border);border-radius:6px;background:#fff;padding:0 9px;min-width:130px;outline:none}
+  .inp:focus,textarea:focus{border-color:var(--primary);box-shadow:0 0 0 2px rgba(198,0,11,.07)}
+  .search{position:relative;width:260px}
+  .search .icon{position:absolute;left:9px;top:50%;transform:translateY(-50%);color:var(--text-3)}
+  .search input{width:100%;padding-left:31px}
+  .filter-panel .end{margin-left:auto;display:flex;gap:8px}
+  .card{background:#fff;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+  .toolbar{height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid var(--border)}
+  .toolbar b{font-size:13px}
+  .toolbar .summary{font-size:13px;color:var(--text-2);font-weight:500}
+  .toolbar .spacer{flex:1}
+  .hierarchy-hint{font-size:12px;color:var(--text-3);padding-left:10px;border-left:1px solid var(--border)}
+  .hierarchy-list{display:flex;flex-direction:column;gap:10px;padding:12px;background:#F8F9FB}
+  .type-card{background:#fff;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+  .type-card.is-off{opacity:.72}
+  .type-head{display:flex;align-items:center;gap:12px;padding:13px 15px;background:#FBFCFE;cursor:pointer;border-bottom:1px solid #EEF1F5}
+  .type-head:hover{background:#F7F9FC}
+  .type-chevron,.group-chevron{width:24px;height:24px;border:1px solid var(--border);border-radius:6px;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:var(--text-2);flex:none}
+  .type-chevron.open,.group-chevron.open{transform:rotate(90deg);border-color:#E4AEB2;background:var(--primary-bg);color:var(--primary)}
+  .type-chevron svg,.group-chevron svg{width:14px;height:14px}
+  .type-identity{min-width:0;flex:1}
+  .type-title{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .type-title b{font-size:15px;color:var(--text)}
+  .kind-label{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:4px;background:var(--primary-bg);color:var(--primary);font-size:11px;font-weight:600}
+  .type-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:12px;color:var(--text-3)}
+  .type-stats{display:flex;align-items:center;gap:14px;white-space:nowrap;color:var(--text-2);font-size:12px}
+  .type-stats b{font-size:14px;color:var(--text)}
+  .type-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .type-body{padding:10px 12px 12px;background:#fff}
+  .type-tools{display:flex;align-items:center;justify-content:flex-end;padding:0 2px 9px}
+  .group-block{border-left:2px solid #E6EBF2;border-radius:0;overflow:hidden;margin:8px 0 0 10px;background:#fff}
+  .group-block.is-off{border-left-color:#CBD2DC;background:#FAFBFC}
+  .group-block.is-off .group-head{background:#F5F7F9}
+  .group-head{display:flex;align-items:center;gap:9px;padding:10px 12px;background:#FBFCFE;border-bottom:1px solid #EEF1F5;cursor:pointer}
+  .group-head:hover{background:#F6F8FB}
+  .group-title{display:flex;align-items:center;gap:8px;min-width:0;flex:1}
+  .group-title b{font-size:13.5px;color:var(--text)}
+  .group-title .code{font-size:11.5px;color:var(--text-3)}
+  .group-count{font-size:12px;color:var(--text-2);white-space:nowrap}
+  .group-count b{color:var(--text)}
+  .group-actions{display:flex;align-items:center;gap:7px;white-space:nowrap}
+  .item-list{display:flex;flex-direction:column}
+  .item-row{display:grid;grid-template-columns:minmax(220px,.9fr) minmax(300px,1.6fr) 72px 88px 124px;gap:12px;align-items:center;padding:11px 13px;border-bottom:1px solid #F0F2F5}
+  .item-row:last-child{border-bottom:0}
+  .item-row:hover{background:#FCFDFF}
+  .item-name{font-size:13.5px;font-weight:600;color:var(--text)}
+  .item-code{margin-top:3px;font-size:11.5px;color:var(--text-3)}
+  .item-standard{font-size:12.5px;line-height:1.55;color:var(--text-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .item-standard .code{display:block;margin-bottom:2px;color:#7B879A}
+  .item-meta{text-align:center;font-size:12px;color:var(--text-2)}
+  .item-actions{display:flex;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+  .status-pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--green)}
+  .status-pill::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+  .status-pill.off{color:var(--text-3)}
+  .hierarchy-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:28px 16px;color:var(--text-3);text-align:center}
+  .hierarchy-empty b{color:var(--text-2);font-size:13.5px}
+  .table-scroll{overflow:auto;max-height:calc(100vh - 340px)}
+  table{width:100%;border-collapse:separate;border-spacing:0;min-width:1180px}
+  th,td{padding:10px 12px;border-bottom:1px solid #EDF0F4;text-align:left;vertical-align:middle}
+  th{position:sticky;top:0;z-index:2;background:#F7F8FA;color:var(--text-2);font-size:12px;font-weight:600;white-space:nowrap}
+  tbody tr:hover{background:#FAFBFD}
+  .two-line{display:flex;flex-direction:column;gap:3px;min-width:0}
+  .main-text{font-weight:600;line-height:1.45}
+  .sub-text{font-size:11.5px;color:var(--text-3);line-height:1.45}
+  .code{font-family:"SFMono-Regular",Consolas,monospace;font-size:11.5px;color:#46505F}
+  .standard{max-width:380px;line-height:1.55;color:#3D4654;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .center{text-align:center}
+  .row-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+  .link{color:var(--blue);font-size:12px}
+  .link.danger{color:var(--red)}
+  .pager{height:48px;display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 14px;border-top:1px solid var(--border);font-size:12px;color:var(--text-2)}
+  .page-btn{width:30px;height:28px;border:1px solid var(--border);border-radius:5px;background:#fff}
+  .page-btn.on{background:var(--primary);border-color:var(--primary);color:#fff}
+  .hidden{display:none!important}
+  .empty{padding:64px 20px;text-align:center;color:var(--text-3)}
+  .empty b{display:block;color:var(--text-2);font-size:14px;margin-bottom:6px}
+  .toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,16px);z-index:120;
+    background:#1F2937;color:#fff;border-radius:7px;padding:10px 14px;font-size:12.5px;
+    opacity:0;pointer-events:none;transition:.2s;box-shadow:var(--shadow);
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+  .modal-mask{
+    position:fixed;inset:0;z-index:90;background:rgba(17,24,39,.35);
+    display:none;align-items:center;justify-content:center;padding:24px;
+  }
+  .modal-mask.show{display:flex}
+  .modal-mask.drawer-mode{align-items:stretch;justify-content:flex-end;padding:0}
+  .dialog{
+    background:#fff;border-radius:10px;box-shadow:0 24px 64px rgba(17,24,39,.24);
+    width:720px;max-width:calc(100vw - 48px);max-height:calc(100vh - 64px);display:flex;flex-direction:column;overflow:hidden;
+  }
+  .dialog.wide{width:1040px}
+  .dialog.small{width:520px}
+  .dialog.side-drawer{
+    width:min(820px,calc(100vw - 32px));max-width:none;height:100vh;max-height:none;
+    border-radius:14px 0 0 14px;box-shadow:-24px 0 72px rgba(17,24,39,.24);
+    animation:drawerIn .22s ease-out both;
+  }
+  .dialog.side-drawer.wide{width:min(1040px,calc(100vw - 32px))}
+  .dialog.side-drawer .dialog-head{height:64px;padding:0 24px}
+  .dialog.side-drawer .dialog-title{font-size:18px}
+  .dialog.side-drawer .dialog-body{padding:24px;gap:20px}
+  .dialog.side-drawer .dialog-foot{padding:16px 24px;background:#FCFDFF}
+  .dialog.side-drawer .form-grid{gap:20px 24px}
+  .dialog.side-drawer .form-item label{font-size:13px}
+  .dialog.side-drawer .inp{height:38px}
+  .dialog.side-drawer textarea.inp{height:132px}
+  .dialog.side-drawer .hint{font-size:12px}
+  @keyframes drawerIn{from{transform:translateX(32px);opacity:.72}to{transform:translateX(0);opacity:1}}
+  .dialog-head{height:54px;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid var(--border);flex:none}
+  .dialog-title{font-size:15px;font-weight:700}
+  .dialog-head .close{margin-left:auto;width:30px;height:30px;border-radius:5px;display:grid;place-items:center;color:var(--text-2)}
+  .dialog-head .close:hover{background:var(--head)}
+  .dialog-body{overflow:auto;padding:18px;display:flex;flex-direction:column;gap:16px}
+  .dialog-foot{padding:12px 18px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:none}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+  .form-item{display:flex;flex-direction:column;gap:6px;min-width:0}
+  .form-item.full{grid-column:1 / -1}
+  .form-item label{font-size:12.5px;color:var(--text-2)}
+  .form-item label em{font-style:normal;color:var(--red);margin-left:2px}
+  .form-item .inp{width:100%}
+  textarea.inp{height:104px;padding:9px;resize:vertical;line-height:1.55}
+  .readonly{background:#F7F8FA;color:var(--text-3)}
+  .hint{font-size:11.5px;line-height:1.55;color:var(--text-3)}
+  .combo-search{position:relative}
+  .combo-search>.inp{width:100%}
+  .combo-menu{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:120;max-height:260px;overflow:auto;background:#fff;border:1px solid var(--border);border-radius:7px;box-shadow:var(--shadow);padding:5px}
+  .combo-option{width:100%;min-height:36px;padding:6px 9px;border-radius:5px;display:flex;align-items:center;gap:10px;text-align:left}
+  .combo-option:hover{background:var(--primary-bg)}
+  .combo-name{flex:1;min-width:0;color:var(--text)}
+  .combo-id{font-family:"SFMono-Regular",Consolas,monospace;font-size:11.5px;color:var(--text-3);white-space:nowrap}
+  .combo-id-only{flex:1;min-width:0;color:var(--text);font-family:"SFMono-Regular",Consolas,monospace;font-size:12.5px;letter-spacing:0}
+  .combo-empty{padding:18px 10px;text-align:center;color:var(--text-3);font-size:12px}
+  .inline-field-row{display:flex;gap:8px;align-items:center}
+  .inline-field-row .inp{flex:1;min-width:0}
+  .inline-create{margin-top:8px;padding:10px;border:1px dashed #D8DEE8;border-radius:7px;background:#FAFBFC;display:flex;gap:8px;align-items:center}
+  .inline-create .inp{flex:1;min-width:0}
+  .switch-line{display:flex;align-items:center;gap:8px;height:34px}
+  .switch{position:relative;width:34px;height:20px;border-radius:10px;background:#D0D5DD;transition:.15s;flex:none}
+  .switch::after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.15s;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+  .switch.on{background:var(--primary)}
+  .switch.on::after{left:16px}
+  .info-box{border:1px solid #D8E2F0;background:#F7FAFF;border-radius:7px;padding:12px 14px;line-height:1.65;color:#344054}
+  .info-box b{color:#1D4ED8}
+  .warn-box{border:1px solid #F3D39B;background:#FFF9ED;border-radius:7px;padding:12px 14px;line-height:1.65;color:#7A4A00}
+  .product-search{display:flex;gap:8px}
+  .product-search input{flex:1}
+  .lookup-table{width:100%;min-width:0}
+  .lookup-table th,.lookup-table td{position:static;padding:9px 10px}
+  .language-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .lang-card{border:1px solid var(--border);border-radius:7px;padding:10px 12px;display:flex;align-items:center;gap:10px}
+  .lang-main{flex:1;min-width:0}
+  .lang-main b{display:block;font-size:12.5px}
+  .lang-main span{display:block;font-size:11px;color:var(--text-3);margin-top:2px}
+  .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .step{border:1px solid var(--border);border-radius:7px;padding:10px;background:#FAFBFC}
+  .step.on{border-color:var(--primary);background:var(--primary-bg)}
+  .step b{display:block;font-size:12px;margin-bottom:4px}
+  .step span{font-size:11px;color:var(--text-3)}
+  .sheet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .sheet{border:1px solid var(--border);border-radius:7px;padding:11px 12px;background:#fff}
+  .sheet b{display:block;margin-bottom:5px}
+  .sheet span{font-size:11.5px;color:var(--text-2);line-height:1.55}
+  .upload-zone{border:1px dashed #C7CED9;border-radius:8px;background:#FAFBFC;padding:24px;text-align:center;color:var(--text-2)}
+  .upload-zone b{display:block;font-size:13px;margin-bottom:5px;color:var(--text)}
+  .validation{display:none;border:1px solid #BFE8D6;background:#F3FCF8;border-radius:7px;padding:12px;line-height:1.7}
+  .validation.show{display:block}
+  .log-table{min-width:980px}
+  .log-table td{font-size:12px}
+  @media (max-width:1180px){
+    .sidebar{width:168px}
+    .main{padding:16px}
+    .language-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .page-head{align-items:flex-start;flex-wrap:wrap}
+    .actions{width:100%;max-width:none;justify-content:flex-start;margin-left:0}
+    .type-head{align-items:flex-start;flex-wrap:wrap}
+    .type-stats{width:100%;padding-left:36px}
+    .item-row{grid-template-columns:minmax(200px,1fr) minmax(260px,1.4fr) 64px 78px 120px}
+  }
+  @media (max-width:760px){
+    .dialog.side-drawer,.dialog.side-drawer.wide{width:100vw;border-radius:0}
+    .dialog.side-drawer .dialog-head,.dialog.side-drawer .dialog-body,.dialog.side-drawer .dialog-foot{padding-left:16px;padding-right:16px}
+    .dialog.side-drawer .form-grid{grid-template-columns:1fr;gap:16px}
+    .item-row{grid-template-columns:1fr;gap:6px}
+    .item-meta{text-align:left}
+    .item-actions{justify-content:flex-start}
+    .type-actions{width:100%;padding-left:36px}
+  }
+  html.embedded .topbar,html.embedded .sidebar{display:none!important}
+  html.embedded .layout{height:100vh}
+  html.embedded .main{padding:0}
+  html.embedded .crumb{display:none}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="brand-mark">S</span><span>SANVIST 企业工作台</span></div>
+  <span class="env">演示环境</span>
+  <span class="spacer"></span>
+  <div class="user"><span class="avatar">企</span><span>三一租赁 · 企业管理员</span></div>
+</header>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="side-title">工作台</div>
+    <div class="side-item"><span class="icon" data-icon="home"></span>首页</div>
+    <div class="side-title">业务管理</div>
+    <div class="side-item"><span class="icon" data-icon="audit"></span>审核</div>
+    <div class="side-item side-child"><span class="icon" data-icon="task"></span>任务</div>
+    <div class="side-item side-child"><span class="icon" data-icon="check"></span>检查</div>
+    <div class="side-item side-child on"><span class="icon" data-icon="list"></span>检查项管理</div>
+    <div class="side-item"><span class="icon" data-icon="device"></span>设备管理</div>
+  </aside>
+  <main class="main">
+    <div class="crumb">业务管理 / 审核 / 检查 / 检查项管理</div>
+    <div class="page-head" id="checkItemsHead">
+      <div class="title-wrap">
+        <h1>企业检查项管理</h1>
+      </div>
+      <div class="actions">
+        <button class="btn" id="btnProductLookup"><span class="icon" data-icon="search"></span>产品组查询</button>
+        <button class="btn" id="btnImport"><span class="icon" data-icon="upload"></span>导入</button>
+        <button class="btn" id="btnExport"><span class="icon" data-icon="download"></span>导出</button>
+        <button class="btn primary" id="btnAddType"><span class="icon" data-icon="plus"></span>新增检查类型</button>
+      </div>
+    </div>
+
+    <div class="tabs" id="checkItemsTabs">
+      <button class="tab on" data-tab="items">检查项</button>
+      <button class="tab" data-tab="system">参考模板</button>
+      <button class="tab" data-tab="logs">操作日志</button>
+    </div>
+
+    <section id="itemsPane">
+      <div class="filter-panel">
+        <div class="field">
+          <label>产品组</label>
+          <select class="inp" id="filterDevice">
+            <option value="">全部产品组</option>
+            <option>电动自卸车</option>
+            <option>挖掘机</option>
+            <option>塔机</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>检查类型</label>
+          <select class="inp" id="filterType">
+            <option value="">全部检查类型</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>启用状态</label>
+          <select class="inp" id="filterStatus">
+            <option value="">全部</option>
+            <option value="normal">已启用</option>
+            <option value="disabled">已禁用</option>
+          </select>
+        </div>
+        <div class="search">
+          <span class="icon" data-icon="search"></span>
+          <input class="inp" id="filterKeyword" placeholder="检查项名称 / 编码 / 检查标准 / 分组">
+        </div>
+        <div class="end">
+          <button class="btn" id="btnReset">重置</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div class="toolbar">
+          <span class="summary" id="summary">正在加载</span>
+        </div>
+        <div class="hierarchy-list" id="itemTree"></div>
+      </div>
+    </section>
+
+    <section id="productGroupPane" class="hidden">
+      <div class="page-head">
+        <div class="title-wrap">
+          <h1>产品组查询</h1>
+          <p class="sub">按产品组名称或编码查找当前企业可用产品组。</p>
+        </div>
+        <div class="actions">
+          <button class="btn" id="pgBack">返回检查项数据</button>
+        </div>
+      </div>
+      <div class="filter-panel">
+        <div class="search" style="width:360px">
+          <span class="icon" data-icon="search"></span>
+          <input class="inp" id="pgSearch" placeholder="输入产品组名称 / 编码">
+        </div>
+        <div class="end">
+          <button class="btn primary" id="pgSearchBtn">查询</button>
+          <button class="btn" id="pgResetBtn">重置</button>
+        </div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="toolbar">
+          <b>产品组</b>
+          <span class="summary" id="pgSummary"></span>
+          <span class="spacer"></span>
+          <span class="badge tenant">仅当前企业可用</span>
+        </div>
+        <div class="table-scroll">
+          <table class="lookup-table">
+            <thead><tr><th>产品组</th><th>产品组 ID</th></tr></thead>
+            <tbody id="pgBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="systemPane" class="hidden">
+      <div class="info-box" style="margin-bottom:12px"><b>系统模板仅作参考：</b>由平台后管维护，企业不能编辑或覆盖。企业可查看标准格式并下载参考，再按自己的设备、车型、检查部位和检查标准维护本企业检查项。</div>
+      <div class="card">
+        <div class="toolbar"><b>平台内置检查模板</b><span class="summary">只读参考与下载</span><span class="spacer"></span><span class="badge system">来源：SYSTEM</span></div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th style="width:240px">产品组</th><th style="width:180px">检查类型</th><th style="width:100px" class="center">检查项数</th><th style="width:100px">来源</th><th style="width:120px">操作</th></tr></thead>
+            <tbody id="systemBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="logsPane" class="hidden">
+      <div class="filter-panel">
+        <div class="field"><label>操作类型</label>
+          <select class="inp" id="logAction">
+            <option value="">全部</option><option>新增</option><option>编辑</option><option>启用</option><option>禁用</option><option>导入</option><option>译文编辑</option>
+          </select>
+        </div>
+        <div class="field"><label>对象</label>
+          <select class="inp" id="logObject">
+            <option value="">全部</option><option>检查类型</option><option>分组</option><option>检查项</option><option>翻译数据</option>
+          </select>
+        </div>
+        <div class="search"><span class="icon" data-icon="search"></span><input class="inp" id="logKeyword" placeholder="编码 / 名称 / 操作人"></div>
+        <div class="end"><button class="btn" id="btnLogReset">重置</button></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="toolbar"><b>操作日志</b><span class="summary">不可编辑、不可清除，保留至少 2 年</span><span class="spacer"></span><span class="badge">当前企业：10086</span></div>
+        <div class="table-scroll">
+          <table class="log-table">
+            <thead><tr><th style="width:150px">操作时间</th><th style="width:104px">操作人</th><th style="width:80px">操作类型</th><th style="width:110px">对象类型</th><th style="width:160px">对象编码</th><th>变更摘要</th><th style="width:100px">来源</th></tr></thead>
+            <tbody id="logBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="modal-mask" id="modalMask">
+  <div class="dialog" id="dialog"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+if (window.self !== window.top) document.documentElement.classList.add('embedded');
+
+const ICONS = {
+  home:'<path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/>',
+  audit:'<path d="M9 11l2 2 4-5"/><path d="M5 4h14v16H5z"/>',
+  task:'<path d="M8 6h11M8 12h11M8 18h11"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
+  check:'<path d="M5 3h14v18H5z"/><path d="m8 12 2.5 2.5L16 9"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13"/><path d="M3 6h.01M3 12h.01M3 18h.01"/>',
+  device:'<path d="M4 17h16M6 17l2-8h8l2 8"/><circle cx="8" cy="19" r="1.5"/><circle cx="16" cy="19" r="1.5"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
+  download:'<path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M4 20h16"/>',
+  upload:'<path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 20h16"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  x:'<path d="m6 6 12 12M18 6 6 18"/>',
+  copy:'<rect x="8" y="8" width="11" height="11" rx="1"/><path d="M16 8V5H5v11h3"/>',
+  refresh:'<path d="M20 6v5h-5"/><path d="M4 18v-5h5"/><path d="M6.1 9A7 7 0 0 1 18 6l2 5M4 13l2 5a7 7 0 0 0 11.9-3"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  warn:'<path d="M12 3 2.5 20h19z"/><path d="M12 9v5M12 17h.01"/>'
+};
+function ico(name){return `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${ICONS[name]||ICONS.info}</svg>`}
+document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=ico(el.dataset.icon));
+
+const PRODUCT_GROUP_BU = {AK:'工车',28:'重机',42:'重起',EL:'装载',T6:'重卡'};
+const PRODUCT_GROUPS = (window.SANVIST_PRODUCT_GROUPS || []).map(x => ({
+  ...x,
+  bu:PRODUCT_GROUP_BU[x.id] || '—',
+  code:x.id,
+  deviceType:x.name,
+  sync:'2026-12-06'
+}));
+
+let types = [
+  {code:'CT200001',name:'日检',productGroupId:'AK',productGroupName:'电动自卸车',deviceType:'电动自卸车',bu:'工车',sort:1,status:'normal'},
+  {code:'CT200002',name:'周检',productGroupId:'28',productGroupName:'挖掘机',deviceType:'挖掘机',bu:'重机',sort:2,status:'normal'},
+  {code:'CT200003',name:'月检',productGroupId:'42',productGroupName:'塔机',deviceType:'塔机',bu:'重起',sort:3,status:'disabled'}
+];
+
+let items = [
+  {id:1,ct:'CT200001',groupCode:'GP200001',group:'发动机',itemCode:'IT200001',name:'机油',standard:'每日检查，机油液位不得低于油标尺中线。',attach:1,sort:1,status:'normal',updated:'2026-11-03 16:20'},
+  {id:2,ct:'CT200001',groupCode:'GP200001',group:'发动机',itemCode:'IT200002',name:'防冻液',standard:'每日检查，防冻液液位不得低于水散观察孔中线。',attach:1,sort:2,status:'normal',updated:'2026-11-03 16:22'},
+  {id:3,ct:'CT200001',groupCode:'GP200002',group:'制动系统',itemCode:'IT200003',name:'行车制动',standard:'每日检查行车制动、驻车制动有效，无异响、无漏气。',attach:1,sort:3,status:'normal',updated:'2026-11-03 16:25'},
+  {id:4,ct:'CT200001',groupCode:'GP200003',group:'电气系统',itemCode:'IT200004',name:'灯光与喇叭',standard:'每日检查灯光、喇叭、蜂鸣器工作正常。',attach:0,sort:4,status:'normal',updated:'2026-11-03 16:28'},
+  {id:5,ct:'CT200002',groupCode:'GP200004',group:'液压系统',itemCode:'IT200005',name:'液压油位',standard:'每周检查液压油位不低于油标尺中线，观察油液颜色与气味。',attach:1,sort:1,status:'normal',updated:'2026-11-02 10:15'},
+  {id:6,ct:'CT200002',groupCode:'GP200005',group:'履带',itemCode:'IT200006',name:'履带张紧度',standard:'测量履带下垂量，确认左右两侧张紧度一致，无异常磨损。',attach:1,sort:2,status:'normal',updated:'2026-11-02 10:18'},
+  {id:7,ct:'CT200003',groupCode:'GP200006',group:'变幅机构',itemCode:'IT200007',name:'变幅钢丝绳',standard:'表面有润滑油、无锈蚀、无断丝断股，钢丝绳固定可靠。',attach:1,sort:1,status:'disabled',updated:'2026-10-28 09:10'},
+  {id:8,ct:'CT200003',groupCode:'GP200006',group:'变幅机构',itemCode:'IT200008',name:'变幅限位器',standard:'表面完整无破损，开关点功能测试正常。',attach:0,sort:2,status:'disabled',updated:'2026-10-28 09:12'}
+];
+let groups = [
+  {ct:'CT200001',groupCode:'GP200001',group:'发动机',status:'normal'},
+  {ct:'CT200001',groupCode:'GP200002',group:'制动系统',status:'normal'},
+  {ct:'CT200001',groupCode:'GP200003',group:'电气系统',status:'normal'},
+  {ct:'CT200002',groupCode:'GP200004',group:'液压系统',status:'normal'},
+  {ct:'CT200002',groupCode:'GP200005',group:'履带',status:'normal'},
+  {ct:'CT200003',groupCode:'GP200006',group:'变幅机构',status:'normal'}
+];
+const expandedTypeCodes = new Set(types.filter(t=>t.status==='normal').slice(0,1).map(t=>t.code));
+const expandedGroupKeys = new Set();
+
+let systemTemplates = [
+  {id:'SYS1',name:'日检',productGroupId:'AK',productGroupName:'电动自卸车',itemCount:11},
+  {id:'SYS2',name:'周检',productGroupId:'28',productGroupName:'挖掘机',itemCount:8},
+  {id:'SYS3',name:'月检',productGroupId:'42',productGroupName:'塔机',itemCount:6}
+];
+
+let logs = [
+  {time:'2026-11-04 09:22:18',user:'王晓明',action:'编辑',object:'检查项',code:'IT200001',summary:'检查标准：补充“冷机状态”描述',source:'页面操作'},
+  {time:'2026-11-03 18:10:33',user:'王晓明',action:'新增',object:'检查项',code:'IT200006',summary:'新增检查项“履带张紧度”',source:'页面操作'},
+  {time:'2026-11-03 17:45:10',user:'李静',action:'导入',object:'检查项',code:'5 条',summary:'企业检查项模板导入：新增 3 条、更新 2 条、错误 0 条',source:'数据导入'},
+  {time:'2026-11-02 14:08:42',user:'王晓明',action:'禁用',object:'检查项',code:'IT200007',summary:'禁用后不再参与后续新建检查',source:'页面操作'},
+  {time:'2026-11-01 11:20:09',user:'李静',action:'翻译',object:'翻译数据',code:'IT200001',summary:'英语、印尼语译文确认发布',source:'语言管理'}
+];
+
+let currentTab = 'items';
+let editingItemId = null;
+let deleting = null;
+let languageState = [
+  {code:'zh-CN',name:'简体中文',role:'基础语言',on:true,status:'已确认'},
+  {code:'en',name:'英语',on:true,status:'已确认'},
+  {code:'id',name:'印尼语',on:true,status:'已确认'},
+  {code:'es',name:'西班牙语',on:false,status:'未启用'},
+  {code:'pt',name:'葡萄牙语',on:false,status:'未启用'},
+  {code:'fr',name:'法语',on:true,status:'待复核'},
+  {code:'th',name:'泰语',on:true,status:'已确认'},
+  {code:'ar',name:'阿拉伯语',on:false,status:'未启用'},
+  {code:'ru',name:'俄语',on:false,status:'未启用'},
+  {code:'de',name:'德语',on:false,status:'未启用'},
+  {code:'it',name:'意大利语',on:false,status:'未启用'},
+  {code:'km',name:'柬埔寨语',on:false,status:'未启用'},
+  {code:'ko',name:'韩语',on:false,status:'未启用'},
+  {code:'vi',name:'越南语',on:false,status:'未启用'},
+  {code:'ms',name:'马来语',on:false,status:'未启用'}
+];
+
+const $ = id => document.getElementById(id);
+const typeByCode = code => types.find(t=>t.code===code);
+const esc = s => String(s??'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+function nextCode(prefix, values){
+  let max=200000;
+  values.forEach(value=>{
+    const match=String(value||'').match(new RegExp('^'+prefix+'(\\d{6})$'));
+    if(match)max=Math.max(max,Number(match[1]));
+  });
+  return prefix+String(max+1).padStart(6,'0');
+}
+
+function toast(msg){
+  const el=$('toast'); el.textContent=msg; el.classList.add('show');
+  clearTimeout(toast._t); toast._t=setTimeout(()=>el.classList.remove('show'),2200);
+}
+
+function addLog(action,object,code,summary,source='页面操作'){
+  logs.unshift({time:'2026-11-04 09:30:00',user:'王晓明',action,object,code,summary,source});
+  if(currentTab==='logs') renderLogs();
+}
+
+function renderTypeOptions(){
+  const f=$('filterType');
+  const dev=$('filterDevice').value;
+  if(!dev){
+    f.innerHTML='<option value="">请先选择产品组</option>';
+    f.disabled=true;
+    f.value='';
+    return;
+  }
+  f.disabled=false;
+  f.innerHTML='<option value="">全部检查类型</option>'+
+    types.filter(t=>t.deviceType===dev).sort((a,b)=>a.sort-b.sort).map(t=>`<option value="${t.code}">${esc(t.name)}</option>`).join('');
+}
+
+function renderDeviceFilterOptions(){
+  const f=$('filterDevice');
+  const names=[...new Set(PRODUCT_GROUPS.map(x=>x.name))].sort((a,b)=>a.localeCompare(b,'zh-CN'));
+  f.innerHTML='<option value="">全部产品组</option>'+names.map(name=>`<option>${esc(name)}</option>`).join('');
+}
+
+function filteredItems(){
+  const dev=$('filterDevice').value;
+  const ct=$('filterType').value;
+  const status=$('filterStatus').value;
+  const kw=$('filterKeyword').value.trim().toLowerCase();
+  return items.filter(it=>{
+    const t=typeByCode(it.ct);
+    if(dev && t.deviceType!==dev) return false;
+    if(ct && it.ct!==ct) return false;
+    if(status && it.status!==status) return false;
+    if(kw){
+      const text=[it.name,it.itemCode,it.standard,it.group,it.groupCode,t.name,t.code].join(' ').toLowerCase();
+      if(!text.includes(kw)) return false;
+    }
+    return true;
+  });
+}
+
+function renderItems(){
+  const dev=$('filterDevice').value;
+  const selectedType=$('filterType').value;
+  const status=$('filterStatus').value;
+  const kw=$('filterKeyword').value.trim().toLowerCase();
+  const forceOpen=!!kw;
+  const views=[];
+
+  for(const t of types.slice().sort((a,b)=>a.sort-b.sort||a.code.localeCompare(b.code))){
+    if(dev && t.deviceType!==dev) continue;
+    if(selectedType && t.code!==selectedType) continue;
+    const allTypeItems=items.filter(it=>it.ct===t.code);
+    let visibleItems=allTypeItems;
+    if(status) visibleItems=visibleItems.filter(it=>it.status===status);
+    if(kw){
+      const typeHit=[t.name,t.code,t.productGroupName,t.deviceType,t.bu].join(' ').toLowerCase().includes(kw);
+      visibleItems=visibleItems.filter(it=>{
+        const groupHit=it.group.toLowerCase().includes(kw)||it.groupCode.toLowerCase().includes(kw);
+        return typeHit||groupHit||[it.name,it.itemCode,it.standard].join(' ').toLowerCase().includes(kw);
+      });
+    }
+    if(status && t.status!==status && !visibleItems.length) continue;
+    if(kw && !visibleItems.length) continue;
+
+    const groupMap=new Map();
+    groups.filter(g=>g.ct===t.code).forEach(g=>{
+      groupMap.set(g.groupCode,{groupCode:g.groupCode,group:g.group,status:g.status||'normal',items:[]});
+    });
+    for(const it of visibleItems.slice().sort((a,b)=>a.sort-b.sort||a.itemCode.localeCompare(b.itemCode))){
+      if(!groupMap.has(it.groupCode)) groupMap.set(it.groupCode,{groupCode:it.groupCode,group:it.group,items:[]});
+      groupMap.get(it.groupCode).items.push(it);
+    }
+    const visibleGroups=[...groupMap.values()].filter(g=>!status&&!kw||g.items.length);
+    if((status||kw)&&!visibleGroups.length&&!visibleItems.length) continue;
+    views.push({t,groups:visibleGroups});
+  }
+
+  const groupCount=views.reduce((n,v)=>n+v.groups.length,0);
+  const itemCount=views.reduce((n,v)=>n+v.groups.reduce((m,g)=>m+g.items.length,0),0);
+  $('summary').textContent=`企业检查项数据：共 ${views.length} 项，共 ${views.length} 个检查类型、${groupCount} 个分组、${itemCount} 条检查项。`;
+
+  if(!views.length){
+    $('itemTree').innerHTML='<div class="hierarchy-empty"><b>暂无符合条件的检查项</b><span>调整筛选条件，或从检查类型下新增检查项。</span></div>';
+    return;
+  }
+
+  $('itemTree').innerHTML=views.map(({t,groups:visibleGroups})=>{
+    const typeOpen=expandedTypeCodes.has(t.code)||forceOpen;
+    const typeOff=t.status==='disabled';
+    const rawHasGroups=groups.some(g=>g.ct===t.code);
+    return `<section class="type-card${typeOff?' is-off':''}" data-ct="${esc(t.code)}">
+      <div class="type-head" data-toggle-type="${esc(t.code)}">
+        <span class="type-chevron${typeOpen?' open':''}">›</span>
+        <div class="type-identity">
+          <div class="type-title"><span class="kind-label">检查类型</span><b>${esc(t.name)}</b>
+            <span class="badge ${typeOff?'off':'ok'}">${typeOff?'已禁用':'已启用'}</span>
+          </div>
+          <div class="type-meta">
+            <span>产品组 ${esc(t.productGroupName)}</span>
+          </div>
+        </div>
+        <div class="type-stats"><span><b>${visibleGroups.length}</b> 分组</span><span><b>${visibleGroups.reduce((n,g)=>n+g.items.length,0)}</b> 检查项</span></div>
+        <div class="type-actions">
+          <button class="btn sm" data-type-i18n="${esc(t.code)}">${ico('globe')}译文</button>
+          <button class="btn sm" data-type-status="${esc(t.code)}">${typeOff?'启用':'禁用'}</button>
+        </div>
+      </div>
+      ${typeOpen?`<div class="type-body">
+        <div class="type-tools"><button class="btn primary sm" data-add-item="${esc(t.code)}">${ico('plus')}新增检查项</button></div>
+        ${!rawHasGroups?`<div class="hierarchy-empty"><b>该检查类型暂无分组</b><span>点击“新增检查项”后选择或添加所属分组。</span></div>`:
+          visibleGroups.length?visibleGroups.map(g=>{
+            const groupKey=t.code+'|'+g.groupCode;
+            const groupOpen=expandedGroupKeys.has(groupKey)||forceOpen;
+            const groupOff=g.status==='disabled';
+            return `<div class="group-block${groupOff?' is-off':''}">
+              <div class="group-head" data-toggle-group="${esc(groupKey)}">
+                <span class="group-chevron${groupOpen?' open':''}">›</span>
+                <div class="group-title"><span class="badge tenant">分组</span><b>${esc(g.group)}</b><span class="code">${esc(g.groupCode)}</span></div>
+                <span class="group-count"><b>${g.items.length}</b> 项检查项</span>
+                <div class="group-actions">
+                  <span class="status-pill${groupOff?' off':''}">${groupOff?'已禁用':'已启用'}</span>
+                  <button class="btn sm" data-group-status="${esc(g.groupCode)}">${groupOff?'启用':'禁用'}</button>
+                </div>
+              </div>
+              ${groupOpen?`<div class="item-list">${g.items.length?g.items.map(it=>{
+                const off=it.status==='disabled';
+                return `<div class="item-row">
+                  <div><div class="item-name">${esc(it.name)}</div><div class="item-code code">${esc(it.itemCode)} · 排序 ${it.sort}</div></div>
+                  <div class="item-standard"><span class="code">${esc(it.itemCode.replace(/^IT/,'ST'))}</span>${esc(it.standard)}</div>
+                  <div class="item-meta">附件<br>${it.attach?'是':'否'}</div>
+                  <div><span class="status-pill${off?' off':''}">${off?'已禁用':'已启用'}</span></div>
+                  <div class="item-actions">
+                    <button class="btn sm" data-edit="${it.id}">编辑</button>
+                    ${off?`<button class="btn sm" data-enable="${it.id}">启用</button>`:`
+                      <button class="btn sm danger" data-disable="${it.id}">禁用</button>`}
+                  </div>
+                </div>`;
+              }).join(''):'<div class="hierarchy-empty"><b>该分组暂无检查项</b><span>可从该检查类型继续新增检查项。</span></div>'}</div>`:''}
+            </div>`;
+          }).join(''):'<div class="hierarchy-empty"><b>当前筛选下暂无检查项</b><span>调整状态或关键词后再试。</span></div>'}
+      </div>`:''}
+    </section>`;
+  }).join('');
+}
+
+function renderSystemTemplates(){
+  $('systemBody').innerHTML=systemTemplates.map(x=>`<tr>
+    <td><div class="two-line"><span class="main-text">${esc(x.productGroupName)}</span><span class="code">${esc(x.productGroupId)}</span></div></td>
+    <td>${esc(x.name)}</td><td class="center">${x.itemCount}</td><td><span class="badge system">SYSTEM</span></td>
+    <td><button class="link" data-system-download="${x.id}">下载参考</button></td>
+  </tr>`).join('');
+}
+
+function renderLogs(){
+  const action=$('logAction').value;
+  const object=$('logObject').value;
+  const kw=$('logKeyword').value.trim().toLowerCase();
+  const rows=logs.filter(x=>{
+    if(action && x.action!==action) return false;
+    if(object && x.object!==object) return false;
+    if(kw && ![x.code,x.summary,x.user].join(' ').toLowerCase().includes(kw)) return false;
+    return true;
+  });
+  $('logBody').innerHTML=rows.map(x=>`<tr>
+    <td>${esc(x.time)}</td><td>${esc(x.user)}</td><td><span class="badge">${esc(x.action)}</span></td>
+    <td>${esc(x.object)}</td><td class="code">${esc(x.code)}</td><td>${esc(x.summary)}</td><td>${esc(x.source)}</td>
+  </tr>`).join('');
+}
+
+function switchTab(tab){
+  currentTab=tab;
+  $('productGroupPane').classList.add('hidden');
+  $('checkItemsHead').classList.remove('hidden');
+  $('checkItemsTabs').classList.remove('hidden');
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===tab));
+  $('itemsPane').classList.toggle('hidden',tab!=='items');
+  $('systemPane').classList.toggle('hidden',tab!=='system');
+  $('logsPane').classList.toggle('hidden',tab!=='logs');
+  if(tab==='logs') renderLogs();
+  else if(tab==='system') renderSystemTemplates();
+  else renderItems();
+}
+
+function showProductGroupPage(){
+  currentTab='productGroup';
+  $('checkItemsHead').classList.add('hidden');
+  $('checkItemsTabs').classList.add('hidden');
+  $('itemsPane').classList.add('hidden');
+  $('systemPane').classList.add('hidden');
+  $('logsPane').classList.add('hidden');
+  $('productGroupPane').classList.remove('hidden');
+  renderProductGroupPage();
+}
+
+function renderProductGroupPage(){
+  const kw=($('pgSearch').value||'').trim().toLowerCase();
+  const rows=PRODUCT_GROUPS.filter(x=>!kw||[x.name,x.id,x.code,x.bu,x.deviceType].join(' ').toLowerCase().includes(kw));
+  $('pgSummary').textContent=kw?`筛选结果 ${rows.length} / ${PRODUCT_GROUPS.length} 个产品组`:`共 ${rows.length} 个产品组`;
+  $('pgBody').innerHTML=rows.length?rows.map(x=>`<tr>
+    <td><span class="main-text">${esc(x.name)}</span></td>
+    <td class="code">${esc(x.id)}</td>
+  </tr>`).join(''):'<tr><td colspan="2"><div class="empty"><b>没有符合条件的产品组</b><span>调整查询条件后再试</span></div></td></tr>';
+}
+
+function closeModal(){
+  $('modalMask').classList.remove('show','drawer-mode');
+  $('dialog').className='dialog';
+  $('dialog').innerHTML='';
+}
+function showModal(html,cls=''){
+  $('modalMask').classList.remove('drawer-mode');
+  $('dialog').className='dialog '+cls;
+  $('dialog').innerHTML=html;
+  $('modalMask').classList.add('show');
+  $('dialog').querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=ico(el.dataset.icon));
+  $('dialog').querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',closeModal));
+}
+function showDrawer(html,cls=''){
+  $('dialog').className='dialog side-drawer '+cls;
+  $('dialog').innerHTML=html;
+  $('modalMask').classList.add('show','drawer-mode');
+  $('dialog').querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=ico(el.dataset.icon));
+  $('dialog').querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',closeModal));
+}
+
+function downloadCsv(filename, rows){
+  const csv='\uFEFF'+rows.map(row=>row.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\r\n');
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  a.download=filename;
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+
+function exportItems(){
+  const rows=[[
+    '产品组ID','产品组名称','源语言','检查类型编码','检查类型名称','检查类型启用状态',
+    '分组编码','分组名称','检查项编码','检查项名称','检查标准编码','检查标准',
+    '是否附件'
+  ]];
+  filteredItems().forEach(it=>{
+    const t=typeByCode(it.ct);
+    rows.push([
+      t.productGroupId,t.productGroupName,'中文',t.code,t.name,t.status==='disabled'?'禁用':'启用',
+      it.groupCode,it.group,it.itemCode,it.name,'ST'+it.itemCode.slice(2),it.standard,
+      it.attach?'是':'否'
+    ]);
+  });
+  downloadCsv('企业检查项导出_10086.csv',rows);
+  toast('已导出当前筛选检查项');
+}
+
+function exportTranslationSource(typeCode=''){
+  const rows=[['产品组ID','检查类型编码','分组编码','检查项编码','检查标准编码','中文原文','语言','译文','源文案哈希']];
+  items.filter(x=>x.status==='normal'&&(!typeCode||x.ct===typeCode)).forEach(it=>{
+    const t=typeByCode(it.ct);
+    const sources=[
+      ['检查类型',t.code,t.name,t.productGroupId],
+      ['分组',it.groupCode,it.group,t.productGroupId],
+      ['检查项',it.itemCode,it.name,t.productGroupId],
+      ['检查标准','ST'+it.itemCode.slice(2),it.standard,t.productGroupId]
+    ];
+    sources.forEach(([type,code,text,pg])=>rows.push([pg,type==='检查类型'?code:'',type==='分组'?code:'',type==='检查项'?code:'',type==='检查标准'?code:'',text,'','',String(text.length)]));
+  });
+  downloadCsv('企业检查项翻译源数据_10086.csv',rows);
+  toast('已导出翻译源数据，编码用于回传匹配');
+}
+
+function openProductLookup(){
+  showModal(`
+    <div class="dialog-head"><div class="dialog-title">D3.05 产品组查询</div><button class="close" data-close>${ico('x')}</button></div>
+    <div class="dialog-body">
+      <div class="info-box"><b>用途：</b>查询产品组名称和 D3.05 产品组 ID。导入模板必须以“产品组 ID”作为稳定匹配键，名称用于人工核对。</div>
+      <div class="product-search"><input class="inp" id="pgSearch" placeholder="搜索产品组名称 / ID / 事业部" style="flex:1"><button class="btn primary" id="pgSearchBtn">查询</button></div>
+      <table class="lookup-table"><thead><tr><th>事业部</th><th>产品组名称</th><th>产品组 ID</th><th>编码</th><th>映射校验</th><th>同步时间</th><th>操作</th></tr></thead><tbody id="pgBody"></tbody></table>
+      <div class="hint">正式导入必须完成 D3.05 校验；D3.05 不可用、产品组 ID 不存在或名称与 ID 不匹配时阻断导入。</div>
+    </div>`, 'wide');
+  const draw=()=>{
+    const q=($('pgSearch').value||'').trim().toLowerCase();
+    const rows=PRODUCT_GROUPS.filter(x=>!q||[x.bu,x.name,x.id,x.code,x.deviceType].join(' ').toLowerCase().includes(q));
+    $('pgBody').innerHTML=rows.map(x=>`<tr><td>${x.bu}</td><td>${x.name}</td><td class="code">${x.id}</td><td>${x.code}</td><td><span class="badge ok">一致</span></td><td>${x.sync}</td><td><button class="link" data-copy="${x.id}">复制 ID</button></td></tr>`).join('');
+    $('pgBody').querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard?.writeText(b.dataset.copy);toast('产品组 ID 已复制')});
+  };
+  $('pgSearchBtn').onclick=draw; $('pgSearch').oninput=draw; draw();
+}
+
+function productOptions(selected=''){
+  return PRODUCT_GROUPS.map(x=>`<option value="${x.id}" ${x.id===selected?'selected':''}>${esc(x.name)} · ${esc(x.id)}</option>`).join('');
+}
+
+function confirmImpact(title,objectType,code,objectName,changes,onConfirm){
+  showDrawer(`
+    <div class="dialog-head"><div class="dialog-title">${esc(title)}</div><button class="close" data-close>${ico('x')}</button></div>
+    <div class="dialog-body">
+      <div class="warn-box">保存后将更新企业检查项配置。正在提交和已经提交的检查结果保持提交时快照，不受本次变更影响；后续新建检查使用更新后的数据。</div>
+      <table class="lookup-table"><thead><tr><th style="width:120px">字段</th><th>变更前</th><th>变更后</th></tr></thead>
+        <tbody>${changes.length?changes.map(c=>`<tr>
+          <td>${esc(c.k)}</td><td>${esc(c.o||'空')}</td><td>${esc(c.n||'空')}</td>
+        </tr>`).join(''):'<tr><td colspan="3">未检测到字段变化</td></tr>'}</tbody>
+      </table>
+      <div class="hint">对象：${esc(objectType)} · ${code?esc(code)+' · ':''}${esc(objectName)}</div>
+    </div>
+    <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="confirmImpact">确认保存</button></div>`);
+  $('confirmImpact').onclick=()=>{
+    if(!changes.length){closeModal();return toast('未检测到字段变化')}
+    onConfirm();
+  };
+}
+
+function openTypeForm(){
+  let selectedProduct=null;
+  showDrawer(`
+    <div class="dialog-head"><div class="dialog-title">新增检查类型</div><button class="close" data-close>${ico('x')}</button></div>
+    <div class="dialog-body">
+      <div class="form-grid">
+        <div class="form-item"><label>产品组<em>*</em></label>
+          <div class="combo-search">
+            <input class="inp" id="typePgName" autocomplete="off" placeholder="输入或选择产品组">
+            <div class="combo-menu hidden" id="typePgNameMenu"><div id="typePgNameResults"></div></div>
+          </div>
+        </div>
+        <div class="form-item"><label>产品组 ID<em>*</em></label>
+          <div class="combo-search">
+            <input class="inp" id="typePgId" autocomplete="off" placeholder="输入或选择产品组 ID">
+            <div class="combo-menu hidden" id="typePgIdMenu"><div id="typePgIdResults"></div></div>
+          </div>
+        </div>
+        <div class="form-item full"><label>检查类型名称<em>*</em></label><input class="inp" id="typeName" placeholder="如：日检、周检、专项检查"></div>
+        <div class="form-item"><label>排序</label><input class="inp" id="typeSort" type="number" min="1" value="${types.length+1}"></div>
+      </div>
+    </div>
+    <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="saveType">保存</button></div>`);
+  const hideMenus=()=>{
+    $('typePgNameMenu')?.classList.add('hidden');
+    $('typePgIdMenu')?.classList.add('hidden');
+  };
+  const selectProduct=p=>{
+    selectedProduct=p;
+    $('typePgName').value=p.name;
+    $('typePgId').value=p.id;
+    $('typePgName').readOnly=true;
+    $('typePgId').readOnly=true;
+    hideMenus();
+  };
+  const renderResults=(kind,query)=>{
+    const k=(query||'').trim().toLowerCase();
+    const rows=PRODUCT_GROUPS.filter(p=>{
+      const value=kind==='name'?p.name:p.id;
+      return !k||String(value).toLowerCase().includes(k);
+    });
+    const resultId=kind==='name'?'typePgNameResults':'typePgIdResults';
+    $(resultId).innerHTML=rows.length?rows.map(p=>`<button class="combo-option" type="button" data-product-id="${esc(p.id)}">
+      <span class="${kind==='name'?'combo-name':'combo-id-only'}">${esc(kind==='name'?p.name:p.id)}</span>
+    </button>`).join(''):`<div class="combo-empty">没有匹配的产品组${kind==='id'?' ID':''}</div>`;
+    $(resultId).querySelectorAll('[data-product-id]').forEach(btn=>{
+      btn.onmousedown=e=>e.preventDefault();
+      btn.onclick=()=>{
+        const product=PRODUCT_GROUPS.find(p=>String(p.id)===btn.dataset.productId);
+        if(product)selectProduct(product);
+      };
+    });
+  };
+  const bindLookup=(kind,inputId,menuId,resultId)=>{
+    const input=$(inputId);
+    input.onfocus=()=>{
+      if(selectedProduct){
+        selectedProduct=null;
+        $('typePgName').value='';
+        $('typePgId').value='';
+        $('typePgName').readOnly=false;
+        $('typePgId').readOnly=false;
+      }
+      hideMenus();
+      renderResults(kind,'');
+      $(menuId).classList.remove('hidden');
+    };
+    input.oninput=()=>{
+      selectedProduct=null;
+      $('typePgName').readOnly=false;
+      $('typePgId').readOnly=false;
+      if(kind==='name')$('typePgId').value='';
+      else $('typePgName').value='';
+      hideMenus();
+      renderResults(kind,input.value);
+      $(menuId).classList.remove('hidden');
+    };
+    input.onkeydown=e=>{
+      if(e.key==='Escape')$(menuId).classList.add('hidden');
+      if(e.key==='Enter'){
+        e.preventDefault();
+        const first=$(resultId).querySelector('[data-product-id]');
+        if(first)first.click();
+      }
+    };
+    input.onblur=()=>setTimeout(()=>$(menuId)?.classList.add('hidden'),120);
+  };
+  bindLookup('name','typePgName','typePgNameMenu','typePgNameResults');
+  bindLookup('id','typePgId','typePgIdMenu','typePgIdResults');
+  $('saveType').onclick=()=>{
+    const name=$('typeName').value.trim(); if(!name){toast('请填写检查类型名称');return}
+    if(!selectedProduct) return toast('请选择产品组或产品组 ID');
+    const duplicate=types.some(t=>String(t.productGroupId)===String(selectedProduct.id)&&t.name.trim().toLowerCase()===name.toLowerCase());
+    if(duplicate) return toast('该产品组下已存在同名检查类型，请修改名称');
+    const p=selectedProduct;
+    const sort=Number($('typeSort').value)||types.length+1;
+    confirmImpact('确认新增检查类型','检查类型','',name,[
+      {k:'产品组',o:'',n:`${p.name} · ${p.id}`},
+      {k:'检查类型名称',o:'',n:name},
+      {k:'排序',o:'',n:String(sort)},
+      {k:'初始状态',o:'',n:'禁用'}
+    ],()=>{
+      const code=nextCode('CT',types.map(t=>t.code));
+      types.push({code,name,productGroupId:p.id,productGroupName:p.name,deviceType:p.name,bu:'—',sort,status:'disabled'});
+      expandedTypeCodes.add(code);
+      addLog('新增','检查类型',code,`新增检查类型“${name}”，产品组：${p.name}`);
+      renderTypeOptions(); renderItems(); closeModal();
+      toast(`已新增检查类型“${name}”，默认禁用`);
+    });
+  };
+}
+
+function openItemForm(id=null,presetTypeCode='',presetGroupCode=''){
+  editingItemId=id;
+  const it=id?items.find(x=>x.id===id):null;
+  const isNew=!it;
+  const initialType=typeByCode(it?it.ct:presetTypeCode);
+  const productContexts=[...new Map(types.map(t=>[String(t.productGroupId),{
+    id:String(t.productGroupId),name:t.productGroupName
+  }])).values()].sort((a,b)=>a.name.localeCompare(b.name,'zh-CN'));
+  let currentProduct=initialType?{id:String(initialType.productGroupId),name:initialType.productGroupName}:null;
+  let currentTypeCode=initialType?initialType.code:'';
+  let addingGroup=false;
+  let previousGroupCode=it?it.groupCode:presetGroupCode;
+  const typeForProduct=()=>types.find(t=>t.code===currentTypeCode&&String(t.productGroupId)===String(currentProduct?.id));
+  const groupsForType=()=>{
+    const t=typeForProduct();
+    return t?groups.filter(g=>g.ct===t.code&&(it||(g.status||'normal')!=='disabled')):[];
+  };
+
+  if(!isNew){
+    const editGroups=groups.filter(g=>g.ct===it.ct);
+    const editType=typeByCode(it.ct);
+    const editProduct={name:editType.productGroupName,id:editType.productGroupId};
+    const history=logs.filter(x=>x.code===it.itemCode).slice(0,3);
+    showDrawer(`
+      <div class="dialog-head"><div class="dialog-title">编辑检查项</div><button class="close" data-close>${ico('x')}</button></div>
+      <div class="dialog-body">
+        <div class="form-grid">
+          <div class="form-item"><label>产品组</label><input class="inp readonly" value="${esc(editProduct.name)}" readonly></div>
+          <div class="form-item"><label>检查类型</label><input class="inp readonly" value="${esc(editType.name)}" readonly></div>
+          <div class="form-item full"><label>所属分组<em>*</em></label>
+            <select class="inp" id="itemGroupSelect">
+              ${editGroups.map(g=>`<option value="${esc(g.groupCode)}" ${g.groupCode===it.groupCode?'selected':''}>${esc(g.group)}</option>`).join('')}
+            </select>
+            <span class="hint">编辑检查项时可调整所属分组；如需添加新分组，请从“新增检查项”流程中操作。</span>
+          </div>
+          <div class="form-item full"><label>检查项名称<em>*</em></label><input class="inp" id="itemName" value="${esc(it.name)}" placeholder="如：机油液位"></div>
+          <div class="form-item full"><label>检查标准<em>*</em></label><textarea class="inp" id="itemStandard" placeholder="填写检查位置、判断方法、阈值和异常判定">${esc(it.standard)}</textarea></div>
+          <div class="form-item"><label>是否必须上传附件</label><div class="switch-line"><button class="switch ${it.attach?'on':''}" id="swAttach"></button><span>开启后必须上传至少 1 张图片</span></div></div>
+          <div class="form-item"><label>排序</label><input class="inp" id="itemSort" type="number" min="1" value="${it.sort}"></div>
+        </div>
+        <div>
+          <div class="hint" style="margin-bottom:6px">变更历史（最近 3 条）</div>
+          ${history.length?history.map(x=>`<div class="group-head" style="cursor:default"><span class="group-title"><b>${esc(x.time)} · ${esc(x.action)}</b></span><span class="group-count">${esc(x.summary)}</span></div>`).join(''):'<div class="hint">暂无变更记录</div>'}
+        </div>
+      </div>
+      <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="saveItem">保存</button></div>`);
+    $('swAttach').onclick=()=>$('swAttach').classList.toggle('on');
+    $('saveItem').onclick=()=>{
+      const target=editGroups.find(g=>g.groupCode===$('itemGroupSelect').value);
+      const name=$('itemName').value.trim();
+      const standard=$('itemStandard').value.trim();
+      if(!target)return toast('请选择所属分组');
+      if(!name)return toast('请填写检查项名称');
+      if(!standard)return toast('检查标准不能为空');
+      if(standard.length>1000)return toast('检查标准超过 1000 字');
+      if(items.some(x=>x!==it&&x.ct===it.ct&&x.groupCode===target.groupCode&&x.name.trim().toLowerCase()===name.toLowerCase()))return toast('该分组下已存在同名检查项');
+      const attach=$('swAttach').classList.contains('on')?1:0;
+      const sort=Number($('itemSort').value)||it.sort;
+      const changes=[];
+      if(target.groupCode!==it.groupCode)changes.push({k:'所属分组',o:it.group,n:target.group});
+      if(it.name!==name)changes.push({k:'检查项名称',o:it.name,n:name});
+      if(it.standard!==standard)changes.push({k:'检查标准',o:it.standard,n:standard.slice(0,60)+(standard.length>60?'…':'')});
+      if(it.attach!==attach)changes.push({k:'是否附件',o:it.attach?'是':'否',n:attach?'是':'否'});
+      if(it.sort!==sort)changes.push({k:'排序',o:String(it.sort),n:String(sort)});
+      confirmImpact('确认保存检查项变更','检查项',it.itemCode,name,changes,()=>{
+        it.groupCode=target.groupCode;
+        it.group=target.group;
+        it.name=name;
+        it.standard=standard;
+        it.attach=attach;
+        it.sort=sort;
+        it.updated='2026-11-04 09:30';
+        addLog('编辑','检查项',it.itemCode,`编辑检查项“${name}”`);
+        closeModal();
+        renderItems();
+        toast(`已保存，${changes.length} 项字段变更`);
+      });
+    };
+    return;
+  }
+
+  showDrawer(`
+    <div class="dialog-head"><div class="dialog-title">新增检查项</div><button class="close" data-close>${ico('x')}</button></div>
+    <div class="dialog-body">
+      <div class="form-grid">
+        <div class="form-item full"><label>产品组（设备）<em>*</em></label>
+          <div class="combo-search">
+            <input class="inp" id="itemProduct" autocomplete="off" value="${currentProduct?esc(currentProduct.name):''}" placeholder="输入产品组名称或 ID 搜索">
+            <div class="combo-menu hidden" id="itemProductMenu"><div id="itemProductResults"></div></div>
+          </div>
+          <span class="hint" id="itemProductHint">${currentProduct?'已选择产品组 ID：'+esc(currentProduct.id):'先选择产品组，再选择该产品组下的检查类型。'}</span>
+        </div>
+        <div class="form-item full"><label>检查类型<em>*</em></label>
+          <input class="inp" id="itemTypeSearch" list="itemTypeOptions" autocomplete="off" value="${initialType?esc(initialType.name):''}" placeholder="请先选择产品组" ${currentProduct?'':'disabled'}>
+          <datalist id="itemTypeOptions"></datalist>
+          <span class="hint" id="itemTypeHint">${currentProduct?'仅显示当前产品组下的企业检查类型。':'选择产品组后，才可选择检查类型。'}</span>
+        </div>
+        <div class="form-item full"><label>所属分组<em>*</em></label>
+          <div class="inline-field-row">
+            <select class="inp" id="itemGroupSelect"></select>
+            <button class="btn" type="button" id="showGroupCreate" ${currentProduct?'':'disabled'}>${ico('plus')}添加新分组</button>
+          </div>
+          <div class="inline-create hidden" id="groupCreatePanel">
+            <input class="inp" id="newGroupName" placeholder="请输入新分组名称">
+            <button class="btn primary" type="button" id="confirmNewGroup">添加并选中</button>
+            <button class="btn" type="button" id="cancelNewGroup">取消</button>
+          </div>
+          <span class="hint" id="groupHint">先选择已有分组；没有合适的，再添加新分组。</span>
+        </div>
+        <div class="form-item full"><label>检查项名称<em>*</em></label><input class="inp" id="itemName" placeholder="如：机油液位"></div>
+        <div class="form-item full"><label>检查标准<em>*</em></label><textarea class="inp" id="itemStandard" placeholder="填写检查位置、判断方法、阈值和异常判定"></textarea></div>
+        <div class="form-item"><label>是否必须上传附件</label><div class="switch-line"><button class="switch" id="swAttach"></button><span>开启后必须上传至少 1 张图片</span></div></div>
+        <div class="form-item"><label>排序</label><input class="inp" id="itemSort" type="number" min="1" value="1"></div>
+      </div>
+    </div>
+    <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn" id="saveItemMore">保存并继续新增</button><button class="btn primary" id="saveItem">保存</button></div>`);
+
+  const renderProductResults=query=>{
+    const k=(query||'').trim().toLowerCase();
+    const rows=productContexts.filter(p=>!k||[p.name,p.id].join(' ').toLowerCase().includes(k));
+    $('itemProductResults').innerHTML=rows.length?rows.map(p=>`<button class="combo-option" type="button" data-product-id="${esc(p.id)}">
+      <span class="combo-name">${esc(p.name)}</span><span class="combo-id">ID ${esc(p.id)}</span>
+    </button>`).join(''):'<div class="combo-empty">当前企业没有该产品组下的检查类型</div>';
+    $('itemProductResults').querySelectorAll('[data-product-id]').forEach(btn=>{
+      btn.onmousedown=e=>e.preventDefault();
+      btn.onclick=()=>{
+        currentProduct=productContexts.find(p=>String(p.id)===btn.dataset.productId)||null;
+        currentTypeCode='';
+        $('itemProduct').value=currentProduct?currentProduct.name:'';
+        $('itemProductHint').textContent=currentProduct?'已选择产品组 ID：'+currentProduct.id:'先选择产品组，再选择该产品组下的检查类型。';
+        $('itemProductMenu').classList.add('hidden');
+        $('itemTypeSearch').value='';
+        renderTypeOptionsForItem();
+        syncGroupOptions('');
+      };
+    });
+  };
+  function renderTypeOptionsForItem(){
+    const list=currentProduct?types.filter(x=>String(x.productGroupId)===String(currentProduct.id)):[];
+    $('itemTypeOptions').innerHTML=list.map(x=>`<option value="${esc(x.name)}"></option>`).join('');
+    $('itemTypeSearch').disabled=!currentProduct;
+    $('itemTypeSearch').placeholder=currentProduct?'输入关键词搜索并选择检查类型':'请先选择产品组';
+    $('itemTypeHint').textContent=currentProduct?'仅显示当前产品组下的企业检查类型；已禁用类型也可补充检查项。':'选择产品组后，才可选择检查类型。';
+    $('showGroupCreate').disabled=!typeForProduct();
+  }
+  function showGroupCreate(show){
+    if(show&&!typeForProduct())return;
+    addingGroup=show;
+    $('groupCreatePanel').classList.toggle('hidden',!show);
+    if(show){
+      previousGroupCode=$('itemGroupSelect').value||previousGroupCode;
+      $('itemGroupSelect').disabled=true;
+      $('groupHint').textContent='正在添加新分组：已有分组已锁定，创建成功后自动选中新分组。';
+      $('newGroupName').focus();
+      return;
+    }
+    $('newGroupName').value='';
+    const currentGroups=groupsForType();
+    $('itemGroupSelect').disabled=!currentGroups.length;
+    if(currentGroups.length){
+      const wanted=currentGroups.some(g=>g.groupCode===previousGroupCode)?previousGroupCode:currentGroups[0].groupCode;
+      $('itemGroupSelect').value=wanted;
+    }
+    $('groupHint').textContent=currentGroups.length?'先选择已有分组；没有合适的，再添加新分组。':'该检查类型暂无分组，请添加新分组。';
+  }
+  function syncGroupOptions(preferred){
+    const currentGroups=groupsForType();
+    $('showGroupCreate').disabled=!typeForProduct();
+    if(!typeForProduct()){
+      $('itemGroupSelect').innerHTML='<option value="">请先选择检查类型</option>';
+      $('itemGroupSelect').disabled=true;
+      $('groupCreatePanel').classList.add('hidden');
+      addingGroup=false;
+      $('groupHint').textContent='请先选择产品组和检查类型。';
+      $('itemSort').value=1;
+      return;
+    }
+    $('itemGroupSelect').innerHTML=currentGroups.length?currentGroups.map(g=>`<option value="${esc(g.groupCode)}">${esc(g.group)}</option>`).join(''):'<option value="">暂无分组</option>';
+    $('itemGroupSelect').disabled=addingGroup||!currentGroups.length;
+    if(currentGroups.length){
+      const wanted=preferred&&currentGroups.some(g=>g.groupCode===preferred)?preferred:currentGroups[0].groupCode;
+      $('itemGroupSelect').value=wanted;
+      const selected=currentGroups.find(g=>g.groupCode===wanted);
+      $('itemSort').value=selected?items.filter(x=>x.ct===currentTypeCode&&x.groupCode===selected.groupCode).length+1:1;
+    }
+    if(!currentGroups.length)showGroupCreate(true);
+    else if(!addingGroup)$('groupHint').textContent='先选择已有分组；没有合适的，再添加新分组。';
+  }
+
+  renderTypeOptionsForItem();
+  syncGroupOptions(presetGroupCode||it?.groupCode||'');
+  $('itemProduct').onfocus=()=>{renderProductResults('');$('itemProductMenu').classList.remove('hidden')};
+  $('itemProduct').oninput=()=>{
+    currentProduct=null;currentTypeCode='';
+    $('itemTypeSearch').value='';
+    $('itemProductHint').textContent='先选择产品组，再选择该产品组下的检查类型。';
+    renderProductResults($('itemProduct').value);
+    $('itemProductMenu').classList.remove('hidden');
+    renderTypeOptionsForItem();
+    syncGroupOptions('');
+  };
+  $('itemProduct').onkeydown=e=>{
+    if(e.key==='Escape')$('itemProductMenu').classList.add('hidden');
+    if(e.key==='Enter'){e.preventDefault();const first=$('itemProductResults').querySelector('[data-product-id]');if(first)first.click()}
+  };
+  $('itemProduct').onblur=()=>setTimeout(()=>$('itemProductMenu')?.classList.add('hidden'),120);
+  $('itemTypeSearch').oninput=()=>{
+    const picked=types.find(t=>String(t.productGroupId)===String(currentProduct?.id)&&t.name===$('itemTypeSearch').value.trim());
+    currentTypeCode=picked?picked.code:'';
+    syncGroupOptions('');
+  };
+  $('itemTypeSearch').onchange=()=>{
+    if(!currentTypeCode&&$('itemTypeSearch').value.trim()){
+      $('itemTypeSearch').value='';
+      syncGroupOptions('');
+      toast('请从列表中选择检查类型');
+    }
+  };
+  $('itemGroupSelect').onchange=()=>{
+    const selected=groupsForType().find(g=>g.groupCode===$('itemGroupSelect').value);
+    $('itemSort').value=selected?items.filter(x=>x.ct===currentTypeCode&&x.groupCode===selected.groupCode).length+1:1;
+  };
+  $('showGroupCreate').onclick=()=>{
+    if(!typeForProduct())return toast('请先选择产品组和检查类型');
+    if(addingGroup)showGroupCreate(false);
+    else showGroupCreate(true);
+  };
+  $('cancelNewGroup').onclick=()=>showGroupCreate(false);
+  $('newGroupName').onkeydown=e=>{if(e.key==='Enter')$('confirmNewGroup').click()};
+  $('confirmNewGroup').onclick=()=>{
+    const t=typeForProduct();
+    if(!t)return toast('请先选择产品组和检查类型');
+    const name=$('newGroupName').value.trim();
+    if(!name)return toast('请输入新分组名称');
+    if(groups.some(g=>g.ct===t.code&&g.group.trim().toLowerCase()===name.toLowerCase()))return toast('该检查类型下已存在同名分组');
+    const groupCode=nextCode('GP',groups.map(g=>g.groupCode));
+    groups.push({ct:t.code,groupCode,group:name,status:'normal'});
+    expandedTypeCodes.add(t.code);
+    expandedGroupKeys.add(t.code+'|'+groupCode);
+    addLog('新增','分组',groupCode,`新增分组“${name}”，检查类型：${t.name}`);
+    renderItems();
+    showGroupCreate(false);
+    syncGroupOptions(groupCode);
+    toast(`已创建并选中分组“${name}”`);
+  };
+  $('swAttach').onclick=()=>$('swAttach').classList.toggle('on');
+  const saveItem=more=>{
+    if(!currentProduct)return toast('请从搜索结果中选择产品组');
+    const t=typeForProduct();
+    if(!t)return toast('请选择产品组下的检查类型');
+    const group=groupsForType().find(g=>g.groupCode===$('itemGroupSelect').value);
+    if(!group)return toast('请选择或新建所属分组');
+    const name=$('itemName').value.trim();
+    const standard=$('itemStandard').value.trim();
+    if(!name)return toast('请填写检查项名称');
+    if(!standard)return toast('检查标准不能为空');
+    if(standard.length>1000)return toast('检查标准超过 1000 字');
+    if(items.some(x=>x.ct===t.code&&x.groupCode===group.groupCode&&x.name.trim().toLowerCase()===name.toLowerCase()))return toast('该分组下已存在同名检查项');
+    const record={
+      id:Date.now(),
+      ct:t.code,
+      groupCode:group.groupCode,
+      group:group.group,
+      itemCode:nextCode('IT',items.map(x=>x.itemCode)),
+      name,
+      standard,
+      attach:$('swAttach').classList.contains('on')?1:0,
+      sort:Number($('itemSort').value)||1,
+      status:'normal',
+      updated:'2026-11-04 09:30'
+    };
+    items.unshift(record);
+    expandedTypeCodes.add(t.code);
+    expandedGroupKeys.add(t.code+'|'+group.groupCode);
+    addLog('新增','检查项',record.itemCode,`新增检查项“${name}”，检查类型：${t.name}`);
+    renderItems();
+    closeModal();
+    toast(`已新增检查项 ${record.itemCode}；检查类型仍需手动启用`);
+    if(more)openItemForm(null,t.code,group.groupCode);
+  };
+  $('saveItem').onclick=()=>saveItem(false);
+  $('saveItemMore').onclick=()=>saveItem(true);
+}
+
+function openDisable(id){
+  const it=items.find(x=>x.id===id); deleting={kind:'item',id};
+  showModal(`
+    <div class="dialog-head"><div class="dialog-title">禁用检查项</div><button class="close" data-close>${ico('x')}</button></div>
+    <div class="dialog-body"><div class="warn-box">禁用后，该检查项不再用于后续新建检查，历史检查结果不受影响，后续可重新启用。</div>
+      <table class="lookup-table"><tr><th>检查项</th><td>${esc(it.name)}</td></tr><tr><th>检查项编码</th><td class="code">${esc(it.itemCode)}</td></tr><tr><th>所属检查类型</th><td>${esc(typeByCode(it.ct).name)}</td></tr></table>
+    </div><div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn danger" id="confirmDisable">确认禁用</button></div>`,'small');
+  $('confirmDisable').onclick=()=>{
+    it.status='disabled'; it.updated='2026-11-04 09:31';
+    addLog('禁用','检查项',it.itemCode,`禁用检查项“${it.name}”`);
+    closeModal();renderItems();toast('检查项已禁用，后续可重新启用');
+  };
+}
+
+function enableItem(id){
+  const it=items.find(x=>x.id===id);it.status='normal';it.updated='2026-11-04 09:32';
+  addLog('启用','检查项',it.itemCode,`启用检查项“${it.name}”`);
+  renderItems();toast('检查项已启用');
+}
+
+function toggleGroupStatus(groupCode){
+  const group=groups.find(g=>g.groupCode===groupCode);
+  if(!group)return;
+  const off=group.status==='disabled';
+  group.status=off?'normal':'disabled';
+  addLog(off?'启用':'禁用','分组',group.groupCode,`${off?'启用':'禁用'}分组“${group.group}”`);
+  renderItems();
+  toast(off?'分组已启用，组内检查项状态未级联变更':'分组已禁用，组内检查项状态未级联变更');
+}
+
+function toggleTypeStatus(code){
+  const t=typeByCode(code);
+  if(!t)return;
+  if(t.status==='normal'){
+    t.status='disabled';
+    addLog('禁用','检查类型',t.code,`禁用检查类型“${t.name}”`);
+    renderItems();toast('检查类型已禁用，检查项状态未级联变更');
+    return;
+  }
+  const own=items.filter(it=>it.ct===code);
+  if(!own.length) return toast('该检查类型缺少分组或检查项，不能启用');
+  const enabledGroupCodes=new Set(groups.filter(g=>g.ct===code&&(g.status||'normal')==='normal').map(g=>g.groupCode));
+  if(!own.some(it=>it.status==='normal'&&enabledGroupCodes.has(it.groupCode))) return toast('该检查类型没有已启用分组下的可用检查项，不能启用');
+  t.status='normal';
+  addLog('启用','检查类型',t.code,`启用检查类型“${t.name}”`);
+  renderItems();toast('检查类型已启用');
+}
+
+function openTypeTranslations(code){
+  openLanguages(code);
+}
+
+function openImport(){
+  showModal(`
+    <div class="dialog-head"><div class="dialog-title">导入企业检查项</div><button class="close" data-close>${ico('x')}</button></div>
+    <div class="dialog-body">
+      <div class="steps"><div class="step on"><b>1. 下载模板</b><span>企业检查项模板 V1</span></div><div class="step"><b>2. 上传文件</b><span>.xlsx ≤ 10MB</span></div><div class="step"><b>3. 校验预览</b><span>错误阻断</span></div><div class="step"><b>4. 确认导入</b><span>事务写入</span></div></div>
+      <div class="sheet-grid">
+        <div class="sheet"><b>填写说明</b><span>模板版本、字段规则、必填标识、示例行说明和 D3.05 产品组查询方式。</span></div>
+        <div class="sheet"><b>检查项数据</b><span>一行一个检查项，同时填写产品组、检查类型启用状态、类型、分组、检查项、标准和附件要求。</span></div>
+        <div class="sheet"><b>参考项</b><span>语言全称与代码映射、启用状态和附件取值范围。</span></div>
+      </div>
+      <div class="info-box">导入范围固定为当前企业 <b>company_id=10086</b>，模板不允许填写公司 ID。首次导入不填写检查类型、分组、检查项和检查标准编码，由系统自动生成。</div>
+      <div class="upload-zone"><b>点击选择或拖拽文件到此处</b><span>支持 .xlsx，单次最多 5000 条有效记录</span><br><button class="btn primary" style="margin-top:12px" id="fakeUpload">选择文件</button></div>
+      <div class="validation" id="validation"><b>校验通过（演示）</b><br>检查类型新增 1、更新 0；检查项新增 4、更新 2；检查类型启用状态与层级完整性校验通过；错误 0。</div>
+      <div style="display:flex;gap:8px"><button class="btn" id="dlTemplate">${ico('download')}下载企业检查项模板</button><button class="btn" id="validateFile">仅校验</button></div>
+    </div>
+    <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="confirmImport">确认导入</button></div>`,'wide');
+  $('dlTemplate').onclick=()=>toast('已生成企业检查项导入模板 V1');
+  $('fakeUpload').onclick=()=>{$('validation').classList.add('show');toast('已读取 企业检查项_20261104.xlsx')};
+  $('validateFile').onclick=()=>{$('validation').classList.add('show');toast('校验完成：错误 0 条')};
+  $('confirmImport').onclick=()=>{
+    addLog('导入','检查项','6 条','企业检查项模板导入：新增 4 条、更新 2 条、错误 0 条','数据导入');
+    closeModal();renderItems();toast('导入成功，共处理 6 条检查项');
+  };
+}
+
+function openLanguages(typeCode=''){
+  const currentType=typeCode?typeByCode(typeCode):null;
+  showModal(`
+    <div class="dialog-head"><div class="dialog-title">多语言译文${currentType?' · '+esc(currentType.name):''}</div><button class="close" data-close>${ico('x')}</button></div>
+    <div class="dialog-body">
+      <div class="info-box"><b>语言口径：</b>简体中文为基础语言，共 15 种系统语言。译文按检查类型、分组、检查项和检查标准编码维护，支持翻译源数据导出、译文回传和状态确认。</div>
+      <div class="language-grid" id="langGrid"></div>
+    </div>
+    <div class="dialog-foot"><button class="btn" id="exportTransBtn">导出翻译源数据</button><button class="btn" id="importTransBtn">导入译文</button><button class="btn" data-close>取消</button><button class="btn primary" id="saveLang">保存启用状态</button></div>`,'wide');
+  const draw=()=>{
+    $('langGrid').innerHTML=languageState.map((x,i)=>`<div class="lang-card"><div class="lang-main"><b>${x.name}</b><span>${x.code} · ${x.status}</span></div>${x.role?'<span class="badge tenant">基础</span>':`<button class="switch ${x.on?'on':''}" data-lang="${i}"></button>`}</div>`).join('');
+    $('langGrid').querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{const x=languageState[Number(b.dataset.lang)];if(x.role)return;x.on=!x.on;x.status=x.on?'翻译中':'未启用';draw()});
+  };
+  draw();
+  $('exportTransBtn').onclick=()=>exportTranslationSource(typeCode);
+  $('importTransBtn').onclick=()=>toast('请选择导出后填写完成的译文文件进行校验');
+  $('saveLang').onclick=()=>{addLog('译文编辑','翻译数据',currentType?currentType.code:'LANG-PACK','更新企业启用语言与翻译确认状态');closeModal();toast('语言设置已保存')};
+}
+
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>switchTab(t.dataset.tab));
+$('btnProductLookup').onclick=showProductGroupPage;
+$('btnExport').onclick=exportItems;
+$('btnImport').onclick=openImport;
+$('btnAddType').onclick=openTypeForm;
+$('btnReset').onclick=()=>{
+  $('filterDevice').value='';
+  renderTypeOptions();
+  $('filterType').value='';
+  $('filterStatus').value='';
+  $('filterKeyword').value='';
+  renderItems();
+};
+$('pgBack').onclick=()=>switchTab('items');
+$('pgSearchBtn').onclick=renderProductGroupPage;
+$('pgSearch').oninput=renderProductGroupPage;
+$('pgResetBtn').onclick=()=>{$('pgSearch').value='';renderProductGroupPage();$('pgSearch').focus()};
+$('filterDevice').onchange=()=>{renderTypeOptions();$('filterType').value='';renderItems()};
+$('filterType').onchange=renderItems;$('filterStatus').onchange=renderItems;$('filterKeyword').oninput=renderItems;
+$('logAction').onchange=renderLogs;$('logObject').onchange=renderLogs;$('logKeyword').oninput=renderLogs;
+$('btnLogReset').onclick=()=>{$('logAction').value='';$('logObject').value='';$('logKeyword').value='';renderLogs()};
+$('itemTree').onclick=e=>{
+  const add=e.target.closest('[data-add-item]');
+  if(add){e.stopPropagation();openItemForm(null,add.dataset.addItem);return}
+  const typeI18n=e.target.closest('[data-type-i18n]');
+  if(typeI18n){e.stopPropagation();openTypeTranslations(typeI18n.dataset.typeI18n);return}
+  const typeStatus=e.target.closest('[data-type-status]');
+  if(typeStatus){e.stopPropagation();toggleTypeStatus(typeStatus.dataset.typeStatus);return}
+  const groupStatus=e.target.closest('[data-group-status]');
+  if(groupStatus){e.stopPropagation();toggleGroupStatus(groupStatus.dataset.groupStatus);return}
+  const edit=e.target.closest('[data-edit]');
+  if(edit){openItemForm(Number(edit.dataset.edit));return}
+  const disable=e.target.closest('[data-disable]');
+  if(disable){openDisable(Number(disable.dataset.disable));return}
+  const enable=e.target.closest('[data-enable]');
+  if(enable){enableItem(Number(enable.dataset.enable));return}
+  const typeToggle=e.target.closest('[data-toggle-type]');
+  if(typeToggle){
+    const code=typeToggle.dataset.toggleType;
+    if(expandedTypeCodes.has(code)) expandedTypeCodes.delete(code); else expandedTypeCodes.add(code);
+    renderItems();
+    return;
+  }
+  const groupToggle=e.target.closest('[data-toggle-group]');
+  if(groupToggle){
+    const key=groupToggle.dataset.toggleGroup;
+    if(expandedGroupKeys.has(key)) expandedGroupKeys.delete(key); else expandedGroupKeys.add(key);
+    renderItems();
+    return;
+  }
+};
+$('systemBody').onclick=e=>{
+  const btn=e.target.closest('[data-system-download]');
+  if(!btn)return;
+  const row=systemTemplates.find(x=>x.id===btn.dataset.systemDownload);
+  toast(`已下载「${row.productGroupName} · ${row.name}」参考模板`);
+};
+$('modalMask').onclick=e=>{if(e.target===$('modalMask'))closeModal()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+document.addEventListener('click',e=>{
+  const d=e.target.closest('#downloadTemplate');
+  if(d)toast('已生成 检查项统一导入模板_v1.xlsx');
+});
+
+renderDeviceFilterOptions();
+renderTypeOptions();
+renderItems();
+renderSystemTemplates();
+</script>
+</body>
+</html>
