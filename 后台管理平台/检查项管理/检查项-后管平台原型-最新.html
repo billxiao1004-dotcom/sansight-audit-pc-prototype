@@ -2207,6 +2207,9 @@ function openItemDrawer(t, bu, g, it){
     return openNewItemDrawer(t.ctCode);
   }
   const isNew = !it;
+  const currentSourceLanguage = isNew ? (t.sourceLanguage || '中文') : (it.sourceLanguage || t.sourceLanguage || '中文');
+  const sourceLanguageSelect = SOURCE_LANGUAGE_NAMES.map(name =>
+    '<option value="' + esc(name) + '"' + (name === currentSourceLanguage ? ' selected' : '') + '>' + esc(name) + '</option>').join('');
   openDrawer('<div class="dhd"><h3>' + (isNew ? '新增检查项' : '编辑检查项') + '</h3>'
     + '<span class="tag info">' + esc(t.name) + ' · ' + esc(g.name) + '</span>'
     + '<button class="x" data-close>' + icon('x') + '</button></div>'
@@ -2219,6 +2222,8 @@ function openItemDrawer(t, bu, g, it){
     + '<select class="inp" id="fiGroup">' + t.groups.map(x => '<option value="' + x.gpCode + '"'
       + (x.gpCode === g.gpCode ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>'
     + '<span class="hint">编辑检查项时可调整所属分组；如需添加新分组，请从“新增检查项”流程中操作。</span></div>'
+    + '<div class="fi full"><label>源语言<em>*</em></label><select class="inp" id="fiLang">' + sourceLanguageSelect + '</select>'
+    + '<span class="hint">修改源语言后，现有目标语言译文需要重新翻译并确认。</span></div>'
     + '<div class="fi full"><label>检查项名称<em>*</em></label><input class="inp" id="fiName" value="' + esc(isNew ? '' : it.name) + '" placeholder="如 机油 / 变幅钢丝绳"></div>'
     + '<div class="fi full"><label>检查标准<em>*</em></label><textarea class="inp" id="fiStd" rows="4" placeholder="≤1000 字">' + esc(isNew ? '' : it.standard) + '</textarea>'
     + '<span class="hint">标准文案会直接展示在 APP 检查页；修改后新建检查立即生效，历史结果按快照不变。</span></div>'
@@ -2228,7 +2233,7 @@ function openItemDrawer(t, bu, g, it){
     + '<div class="fi"><label>排序</label><input class="inp" id="fiSort" type="number" value="' + (isNew ? (t.itemCount || 0) + 1 : it.sort) + '"></div>'
     + '</div>'
     + (isNew ? '' : '<div style="margin-top:16px"><div class="mut" style="font-size:12px;margin-bottom:6px">变更历史（最近 3 条）</div>'
-        + LOGS.filter(l => l.code === it.itCode).slice(0,3).map(l => '<div class="diff" style="grid-template-columns:150px 1fr">'
+        + LOGS.filter(l => l.code === it.itCode).slice().sort((a,b)=>b.id-a.id).slice(0,3).map(l => '<div class="diff" style="grid-template-columns:150px 1fr">'
         + '<span class="fk">' + l.time + ' · ' + l.op + '</span><span>' + (l.changes.map(c => esc(c.k)).join('、') || '—') + '</span></div>').join('')
         + (LOGS.some(l => l.code === it.itCode) ? '' : '<div class="mut" style="font-size:12px">暂无变更记录</div>') + '</div>')
     + '</div>'
@@ -2238,7 +2243,9 @@ function openItemDrawer(t, bu, g, it){
 
   const save = (more) => {
     const nextGp = $('#fiGroup').value;
+    const nextSourceLanguage = $('#fiLang').value;
     const name = $('#fiName').value.trim(), std = $('#fiStd').value.trim();
+    if (!nextSourceLanguage) return toast('请选择源语言');
     if (!name) return toast('请填写检查项名称');
     if (!std) return toast('检查标准不能为空');
     if (std.length > 1000) return toast('检查标准超过 1000 字');
@@ -2249,11 +2256,11 @@ function openItemDrawer(t, bu, g, it){
     if (isNew){
       const ic = nextCode('IT');
       g = target;
-      g.items.push({itCode:ic, stCode:nextCode('ST'), name, standard:std, attach:at, sort:so});
+      g.items.push({itCode:ic, stCode:nextCode('ST'), name, standard:std, sourceLanguage:nextSourceLanguage, attach:at, sort:so});
       t.itemCount = (t.itemCount||0) + 1;
       t.groupCount = t.groups.length;
       syncUnconfiguredTypes();
-      addLog('新增','检查项',ic,name,[{k:'所属分组',o:'',n:target.name},{k:'检查项名称',o:'',n:name},{k:'检查标准',o:'',n:std.slice(0,40)+(std.length>40?'…':'')}]);
+      addLog('新增','检查项',ic,name,[{k:'所属分组',o:'',n:target.name},{k:'源语言',o:'',n:nextSourceLanguage},{k:'检查项名称',o:'',n:name},{k:'检查标准',o:'',n:std.slice(0,40)+(std.length>40?'…':'')}]);
       toast('已创建 ' + ic + '；检查类型仍需手动启用');
       if (more){ openItemDrawer(t, bu, g, null); render(); return; }
       SEL = t.ctCode;
@@ -2261,6 +2268,7 @@ function openItemDrawer(t, bu, g, it){
     } else {
       const ch = [];
       if (target !== g) ch.push({k:'所属分组',o:g.name,n:target.name});
+      if (currentSourceLanguage !== nextSourceLanguage) ch.push({k:'源语言',o:currentSourceLanguage,n:nextSourceLanguage});
       if (it.name !== name) ch.push({k:'检查项名称',o:it.name,n:name});
       if (it.standard !== std) ch.push({k:'检查标准',o:it.standard,n:std.slice(0,60)+(std.length>60?'…':'')});
       if (it.attach !== at) ch.push({k:'是否附件',o:it.attach?'是':'否',n:at?'是':'否'});
@@ -2271,7 +2279,7 @@ function openItemDrawer(t, bu, g, it){
           if (idx >= 0) g.items.splice(idx, 1);
           target.items.push(it);
         }
-        it.name = name; it.standard = std; it.attach = at; it.sort = so;
+        it.name = name; it.standard = std; it.sourceLanguage = nextSourceLanguage; it.attach = at; it.sort = so;
         addLog('编辑','检查项',it.itCode,name,ch);
         closeAll(); render(); toast('已保存，' + ch.length + ' 项字段变更');
       });
@@ -2529,7 +2537,7 @@ function doExport(){
   const typeN = new Set(res.map(x => x.t.ctCode)).size;
   const itemN = res.length;
   for (const {bu, t, g, it} of res)
-    rows.push([buLabel(bu.code), t.deviceType, t.deviceGroup, t.sourceLanguage || '中文',
+    rows.push([buLabel(bu.code), t.deviceType, t.deviceGroup, it.sourceLanguage || t.sourceLanguage || '中文',
       t.name, isOff('type', t.ctCode) ? '禁用' : '启用', t.ctCode, g.name, g.gpCode, it.name, it.itCode, it.standard, it.stCode,
       it.attach ? '是' : '否', '更新']);
   const ws = XLSX.utils.aoa_to_sheet(rows);
@@ -2691,22 +2699,23 @@ const SIMP_FIELDS = {
   operation: {label:'操作类型', required:false, aliases:['操作类型','操作']}
 };
 const SIMP_LANGUAGE_NAMES = [
-  ['中文','简体中文','zh_CN','源语言'],
-  ['English','英语','en','目标语言'],
-  ['Bahasa Indonesia','印尼语','id','目标语言'],
-  ['Español','西班牙语','es','目标语言'],
-  ['Português','葡萄牙语','pt','目标语言'],
-  ['Français','法语','fr','目标语言'],
-  ['ไทย','泰语','th','目标语言'],
-  ['العربية','阿拉伯语','ar','目标语言'],
-  ['Русский','俄语','ru','目标语言'],
-  ['Deutsch','德语','de','目标语言'],
-  ['Italiano','意大利语','it','目标语言'],
-  ['ភាសាខ្មែរ','柬埔寨语','km','目标语言'],
-  ['한국어','韩语','ko','目标语言'],
-  ['Tiếng Việt','越南语','vi','目标语言'],
-  ['Bahasa Melayu','马来语','ms','目标语言']
+  ['中文','简体中文','zh_CN','源语言/目标语言'],
+  ['English','英语','en','源语言/目标语言'],
+  ['Bahasa Indonesia','印尼语','id','源语言/目标语言'],
+  ['Español','西班牙语','es','源语言/目标语言'],
+  ['Português','葡萄牙语','pt','源语言/目标语言'],
+  ['Français','法语','fr','源语言/目标语言'],
+  ['ไทย','泰语','th','源语言/目标语言'],
+  ['العربية','阿拉伯语','ar','源语言/目标语言'],
+  ['Русский','俄语','ru','源语言/目标语言'],
+  ['Deutsch','德语','de','源语言/目标语言'],
+  ['Italiano','意大利语','it','源语言/目标语言'],
+  ['ភាសាខ្មែរ','柬埔寨语','km','源语言/目标语言'],
+  ['한국어','韩语','ko','源语言/目标语言'],
+  ['Tiếng Việt','越南语','vi','源语言/目标语言'],
+  ['Bahasa Melayu','马来语','ms','源语言/目标语言']
 ];
+const SOURCE_LANGUAGE_NAMES = SIMP_LANGUAGE_NAMES.map(row => row[0]);
 
 function simpHeader(v){
   return String(v == null ? '' : v)
@@ -2965,10 +2974,10 @@ function simpApplyImport(){
     }
     let item = row.itCode ? group.items.find(it => it.itCode === row.itCode) : null;
     if (!item){
-      item = {itCode:nextCode('IT'),stCode:nextCode('ST'),name:row.itemName,standard:row.standard,attach:row.attach,sort:group.items.length+1};
+      item = {itCode:nextCode('IT'),stCode:nextCode('ST'),name:row.itemName,standard:row.standard,sourceLanguage:row.sourceLanguage||type.sourceLanguage||'中文',attach:row.attach,sort:group.items.length+1};
       group.items.push(item); created.items++;
     }else{
-      item.name=row.itemName; item.standard=row.standard; item.attach=row.attach;
+      item.name=row.itemName; item.standard=row.standard; item.sourceLanguage=row.sourceLanguage||type.sourceLanguage||'中文'; item.attach=row.attach;
     }
     type.itemCount = type.groups.reduce((n,g)=>n+g.items.length,0);
     type.groupCount = type.groups.length;
