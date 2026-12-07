@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SanVIST 企业检查项管理原型</title>
 <script src="../shared/product-groups.js"></script>
+<script src="vendor/xlsx.full.min.js"></script>
 <style>
   :root{
     --primary:#C6000B;
@@ -266,9 +267,14 @@
   .import-upload-meta{display:block;margin-top:4px;font-size:11.5px;color:var(--text-3)}
   .import-file-name{display:none;align-items:center;justify-content:center;gap:6px;margin-top:10px;font-size:12px;color:var(--green)}
   .import-file-name.show{display:flex}
+  .import-mode-row{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .import-mode-row label{font-size:12px;color:var(--text-2);flex:none}
+  .import-mode-row select{min-width:280px}
   .import-validate-row{display:flex;align-items:center;gap:10px;margin-top:10px}
   .validation{display:none;border:1px solid #BFE8D6;background:#F3FCF8;border-radius:7px;padding:12px;line-height:1.7}
   .validation.show{display:block}
+  .validation.error{border-color:#F0C8C5;background:#FFF7F6;color:#8F1D17}
+  .validation-list{margin:8px 0 0 18px;padding:0;max-height:180px;overflow:auto;font-size:12px;line-height:1.65}
   .log-table{min-width:980px}
   .log-table td{font-size:12px}
   @media (max-width:1180px){
@@ -1414,6 +1420,175 @@ function openTypeTranslations(code){
   openLanguages(code);
 }
 
+const ENTERPRISE_TEMPLATE_BY_LOCALE={zh:'企业检查项导入模板（简体中文）.xlsx',en:'企业检查项导入模板（英语）.xlsx',id:'企业检查项导入模板（印尼语）.xlsx',es:'企业检查项导入模板（西班牙语）.xlsx',pt:'企业检查项导入模板（葡萄牙语）.xlsx',fr:'企业检查项导入模板（法语）.xlsx',th:'企业检查项导入模板（泰语）.xlsx',ar:'企业检查项导入模板（阿拉伯语）.xlsx',ru:'企业检查项导入模板（俄语）.xlsx',de:'企业检查项导入模板（德语）.xlsx',it:'企业检查项导入模板（意大利语）.xlsx',km:'企业检查项导入模板（柬埔寨语）.xlsx',ko:'企业检查项导入模板（韩语）.xlsx',vi:'企业检查项导入模板（越南语）.xlsx',ms:'企业检查项导入模板（马来语）.xlsx'};
+const IMPORT_FIELD_ALIASES={
+  bu:['所属事业部','事业部','businessunit'],
+  productGroupId:['产品组id','产品组编码','productgroupid','productgroupcode'],
+  productGroupName:['产品组名称','产品组','车型','productgroupname'],
+  sourceLanguage:['源语言','sourcelanguage'],
+  typeName:['检查类型名称','检查类型','inspectiontypename','checktypename'],
+  typeCode:['检查类型编码','inspectiontypecode','checktypecode'],
+  typeStatus:['检查类型启用状态','启用状态','inspectiontypeenablestatus','enablestatus'],
+  groupName:['分组名称','检查部位分组','检查部位','groupname'],
+  groupCode:['分组编码','groupcode'],
+  itemName:['检查项名称','检查项目','inspectionitemname','checkitemname'],
+  itemCode:['检查项编码','inspectionitemcode','checkitemcode'],
+  standard:['检查标准','inspectionstandard','checkstandard'],
+  standardCode:['检查标准编码','inspectionstandardcode','checkstandardcode'],
+  attach:['是否必须附件','是否附件','是否必须上传附件','attachmentrequired']
+};
+function normalizeImportHeader(value){
+  return String(value??'').toLowerCase().replace(/[\s*（）()_\-]/g,'');
+}
+function importHeaderMap(header){
+  const normalized=header.map(normalizeImportHeader);
+  const map={};
+  for(const [key,aliases] of Object.entries(IMPORT_FIELD_ALIASES)){
+    const index=normalized.findIndex(value=>aliases.includes(value));
+    if(index>=0)map[key]=index;
+  }
+  return map;
+}
+function parseEnterpriseWorkbook(file){
+  if(typeof XLSX==='undefined')return Promise.reject(new Error('Excel解析组件未加载，请刷新页面后重试'));
+  return file.arrayBuffer().then(buffer=>{
+    const workbook=XLSX.read(buffer,{type:'array'});
+    let best=null;
+    workbook.SheetNames.forEach((sheetName,sheetIndex)=>{
+      const sheet=workbook.Sheets[sheetName];
+      const rows=XLSX.utils.sheet_to_json(sheet,{header:1,raw:true,defval:''});
+      (sheet['!merges']||[]).forEach(merge=>{
+        const source=rows[merge.s.r]?.[merge.s.c];
+        for(let rowIndex=merge.s.r;rowIndex<=merge.e.r;rowIndex++){
+          if(!rows[rowIndex])rows[rowIndex]=[];
+          for(let colIndex=merge.s.c;colIndex<=merge.e.c;colIndex++){
+            if(rows[rowIndex][colIndex]===''||rows[rowIndex][colIndex]==null)rows[rowIndex][colIndex]=source;
+          }
+        }
+      });
+      for(let rowIndex=0;rowIndex<Math.min(rows.length,20);rowIndex++){
+        const header=rows[rowIndex]||[];
+        let map=importHeaderMap(header);
+        let positional=false;
+        if(sheetIndex>0&&header.length>=13&&header.filter(Boolean).length>=10){
+          map={productGroupId:0,productGroupName:1,sourceLanguage:2,typeName:3,typeCode:4,typeStatus:5,groupName:6,groupCode:7,itemName:8,itemCode:9,standard:10,standardCode:11,attach:12};
+          positional=true;
+        }
+        const required=['productGroupId','sourceLanguage','typeName','groupName','itemName','standard','attach'];
+        const score=required.reduce((sum,key)=>sum+(map[key]!=null?2:0),0)+(map.productGroupName!=null?1:0)+(map.typeStatus!=null?1:0);
+        if(!best||score>best.score)best={sheetName,rows,headerRow:rowIndex,map,score,positional};
+      }
+    });
+    if(!best||best.score<7)throw new Error('未找到可识别的企业检查项数据表头');
+    return best;
+  });
+}
+function validateEnterpriseImport(parsed){
+  const rows=[];
+  const errors=[];
+  const warnings=[];
+  const typeState=new Map();
+  const typeCodes=new Map();
+  const groupCodes=new Map();
+  const itemKeys=new Set();
+  const cell=(arr,key)=>parsed.map[key]==null?'':String(arr[parsed.map[key]]??'').trim();
+  const addError=(row,field,message)=>errors.push({row,field,message});
+  for(let index=parsed.headerRow+1;index<parsed.rows.length;index++){
+    const raw=parsed.rows[index]||[];
+    const values=raw.map(value=>String(value??'').trim());
+    if(!values.some(Boolean))continue;
+    if(values.some(value=>/^示例行|^example row/i.test(value))){warnings.push(`第 ${index+1} 行为示例行，已自动跳过`);continue;}
+    const row={
+      rowNo:index+1,
+      bu:cell(raw,'bu'),
+      productGroupId:cell(raw,'productGroupId'),
+      productGroupName:cell(raw,'productGroupName'),
+      sourceLanguage:cell(raw,'sourceLanguage'),
+      typeName:cell(raw,'typeName'),
+      typeCode:cell(raw,'typeCode'),
+      typeStatus:cell(raw,'typeStatus'),
+      groupName:cell(raw,'groupName'),
+      groupCode:cell(raw,'groupCode'),
+      itemName:cell(raw,'itemName'),
+      itemCode:cell(raw,'itemCode'),
+      standard:cell(raw,'standard'),
+      standardCode:cell(raw,'standardCode'),
+      attach:cell(raw,'attach')
+    };
+    const required={productGroupId:'产品组ID',sourceLanguage:'源语言',typeName:'检查类型名称',groupName:'分组名称',itemName:'检查项名称',standard:'检查标准',attach:'是否必须附件'};
+    for(const [key,label] of Object.entries(required))if(!row[key])addError(row.rowNo,label,'必填项为空');
+    const product=PRODUCT_GROUPS.find(item=>String(item.id)===String(row.productGroupId));
+    if(row.productGroupId&&!product)addError(row.rowNo,'产品组ID','产品组不存在或不在当前企业范围内');
+    if(product)row.productGroupName=product.name;
+    if(!row.sourceLanguage)row.invalid=true;
+    if(row.sourceLanguage==='中文')row.sourceLanguage='简体中文';
+    if(row.sourceLanguage&&!SOURCE_LANGUAGE_OPTIONS.includes(row.sourceLanguage))addError(row.rowNo,'源语言','语言名称不在15种系统语言范围内');
+    const statusValue=row.typeStatus.toLowerCase();
+    if(['启用','enable','enabled','1','true','yes','是'].includes(statusValue))row.typeStatus='normal';
+    else if(['禁用','disable','disabled','0','false','no','否'].includes(statusValue)||!row.typeStatus)row.typeStatus='disabled';
+    else addError(row.rowNo,'检查类型启用状态','仅支持启用/禁用或1/0');
+    const attachValue=row.attach.toLowerCase();
+    if(['是','1','true','yes','y','required'].includes(attachValue))row.attach=1;
+    else if(['否','0','false','no','n','optional'].includes(attachValue))row.attach=0;
+    else addError(row.rowNo,'是否必须附件','仅支持是/否或1/0');
+    const typeKey=`${row.productGroupId}|${row.typeName.trim().toLowerCase()}`;
+    const groupKey=`${typeKey}|${row.groupName.trim().toLowerCase()}`;
+    const itemKey=`${groupKey}|${row.itemName.trim().toLowerCase()}`;
+    if(row.typeName&&row.sourceLanguage){
+      const state=typeState.get(typeKey);
+      if(state&&state.sourceLanguage!==row.sourceLanguage)addError(row.rowNo,'源语言','同一检查类型的多行源语言必须一致');
+      if(state&&state.typeStatus!==row.typeStatus)addError(row.rowNo,'检查类型启用状态','同一检查类型的多行启用状态不一致');
+      if(!state)typeState.set(typeKey,{sourceLanguage:row.sourceLanguage,typeStatus:row.typeStatus});
+    }
+    if(row.typeCode&&row.typeName){
+      const code=typeCodes.get(typeKey);
+      if(code&&code!==row.typeCode)addError(row.rowNo,'检查类型编码','同一检查类型出现不同编码');
+      else typeCodes.set(typeKey,row.typeCode);
+    }
+    if(row.groupCode&&row.groupName){
+      const code=groupCodes.get(groupKey);
+      if(code&&code!==row.groupCode)addError(row.rowNo,'分组编码','同一分组出现不同编码');
+      else groupCodes.set(groupKey,row.groupCode);
+    }
+    if(row.itemName){
+      if(itemKeys.has(itemKey))addError(row.rowNo,'检查项名称','同一分组下检查项名称重复');
+      else itemKeys.add(itemKey);
+    }
+    row.typeKey=typeKey; row.groupKey=groupKey; row.itemKey=itemKey;
+    rows.push(row);
+  }
+  return {rows,errors,warnings,typeCount:new Set(rows.map(row=>row.typeKey).filter(Boolean)).size,groupCount:new Set(rows.map(row=>row.groupKey).filter(Boolean)).size,itemCount:rows.length,sheetName:parsed.sheetName};
+}
+function applyEnterpriseImport(result,replaceMode){
+  if(replaceMode){types.splice(0,types.length);groups.splice(0,groups.length);items.splice(0,items.length);}
+  let createdTypes=0,createdGroups=0,createdItems=0,updatedItems=0;
+  result.rows.forEach((row,index)=>{
+    let type=types.find(item=>String(item.productGroupId)===String(row.productGroupId)&&item.name.trim().toLowerCase()===row.typeName.trim().toLowerCase());
+    if(!type){
+      type={code:row.typeCode||nextCode('CT',types.map(item=>item.code)),name:row.typeName,productGroupId:row.productGroupId,productGroupName:row.productGroupName,deviceType:row.productGroupName,bu:row.bu||PRODUCT_GROUP_BU[row.productGroupId]||'—',sourceLanguage:row.sourceLanguage,sort:types.length+1,status:row.typeStatus};
+      types.push(type);createdTypes++;
+    }else{
+      type.sourceLanguage=row.sourceLanguage;type.status=row.typeStatus;
+    }
+    let group=groups.find(item=>item.ct===type.code&&item.groupCode===row.groupCode)||groups.find(item=>item.ct===type.code&&item.group.trim().toLowerCase()===row.groupName.trim().toLowerCase());
+    if(!group){
+      group={ct:type.code,groupCode:row.groupCode||nextCode('GP',groups.map(item=>item.groupCode)),group:row.groupName,status:'normal'};
+      groups.push(group);createdGroups++;
+    }
+    let item=items.find(existing=>existing.ct===type.code&&existing.groupCode===group.groupCode&&(row.itemCode?existing.itemCode===row.itemCode:existing.name.trim().toLowerCase()===row.itemName.trim().toLowerCase()));
+    if(!item){
+      item={id:Date.now()+index,ct:type.code,groupCode:group.groupCode,group:group.group,itemCode:row.itemCode||nextCode('IT',items.map(existing=>existing.itemCode)),name:row.itemName,standard:row.standard,attach:row.attach,sort:items.filter(existing=>existing.ct===type.code&&existing.groupCode===group.groupCode).length+1,status:'normal',updated:'2026-12-07 00:00'};
+      items.push(item);createdItems++;
+    }else{
+      item.name=row.itemName;item.standard=row.standard;item.attach=row.attach;updatedItems++;
+    }
+  });
+  expandedTypeCodes.clear();
+  const first=types.find(type=>items.some(item=>item.ct===type.code));
+  if(first)expandedTypeCodes.add(first.code);
+  return {createdTypes,createdGroups,createdItems,updatedItems};
+}
+
 function openImport(){
   showModal(`
     <div class="dialog-head"><div class="dialog-title">导入检查项</div><button class="close" data-close>${ico('x')}</button></div>
@@ -1442,6 +1617,13 @@ function openImport(){
           <div class="import-step-main">
             <div class="import-step-title"><b>导入数据（上传文件）</b><span class="badge tenant">选择文件</span></div>
             <div class="import-step-desc">上传填写完成的 Excel 文件，系统将读取文件内容。</div>
+            <div class="import-mode-row">
+              <label>沙箱导入方式</label>
+              <select class="inp" id="importMode">
+                <option value="replace">清空当前沙箱后导入</option>
+                <option value="merge">保留当前数据并追加</option>
+              </select>
+            </div>
             <div class="import-upload-zone" id="importDropZone">
               <span class="import-upload-icon">${ico('upload')}</span>
               <b class="import-upload-title">拖拽 Excel 文件到此处，或点击选择文件</b>
@@ -1484,17 +1666,30 @@ function openImport(){
       </div>
     </div>
     <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="confirmImport" disabled>确认导入</button></div>`,'wide');
-  $('dlTemplate').onclick=()=>toast('已生成企业检查项导入模板 V1');
+  const langKey=(navigator.language||'en').toLowerCase().split('-')[0];
+  const templateFile=ENTERPRISE_TEMPLATE_BY_LOCALE[langKey]||ENTERPRISE_TEMPLATE_BY_LOCALE.en;
+  $('dlTemplate').onclick=()=>{
+    const anchor=document.createElement('a');
+    anchor.href='模板/'+encodeURIComponent(templateFile);
+    anchor.download=templateFile;
+    anchor.click();
+    toast(`已下载 ${templateFile}`);
+  };
   const fileInput=$('importFile');
   const dropZone=$('importDropZone');
   let selectedFile=null;
+  let parsedResult=null;
   const selectFile=file=>{
     if(!file) return;
     if(!/\.(xlsx|xls)$/i.test(file.name)){toast('请选择 .xlsx 或 .xls 文件');return}
+    if(file.size>10*1024*1024){toast('文件超过10MB，请拆分后再导入');return}
     selectedFile=file;
+    parsedResult=null;
     $('importFileName').innerHTML=`${ico('check')}<span>${esc(file.name)}</span>`;
     $('importFileName').classList.add('show');
     $('validation').classList.remove('show');
+    $('validation').classList.remove('error');
+    $('validation').innerHTML='';
     $('validateFile').disabled=false;
     $('confirmImport').disabled=true;
   };
@@ -1506,14 +1701,44 @@ function openImport(){
   dropZone.addEventListener('drop',e=>selectFile(e.dataTransfer.files[0]));
   $('validateFile').onclick=()=>{
     if(!selectedFile){toast('请先上传检查项文件');return}
-    $('validation').classList.add('show');
-    $('confirmImport').disabled=false;
-    toast('校验完成：错误 0 条');
+    const button=$('validateFile');
+    button.disabled=true;button.textContent='校验中…';
+    parseEnterpriseWorkbook(selectedFile).then(parsed=>{
+      parsedResult=validateEnterpriseImport(parsed);
+      const box=$('validation');
+      box.classList.add('show');
+      box.classList.toggle('error',parsedResult.errors.length>0);
+      if(parsedResult.errors.length){
+        const list=parsedResult.errors.slice(0,20).map(error=>`<li>第 ${error.row} 行 · ${esc(error.field)}：${esc(error.message)}</li>`).join('');
+        box.innerHTML=`<b>校验未通过</b><br>有效检查项 ${parsedResult.rows.length} 条，错误 ${parsedResult.errors.length} 条。<ul class="validation-list">${list}</ul>${parsedResult.errors.length>20?'<div class="hint">仅展示前20条错误，请修正后重新校验。</div>':''}`;
+        $('confirmImport').disabled=true;
+        toast(`校验未通过：${parsedResult.errors.length} 条错误`);
+        return;
+      }
+      box.innerHTML=`<b>校验通过</b><br>识别 Sheet：${esc(parsedResult.sheetName)}；检查类型 ${parsedResult.typeCount} 个、分组 ${parsedResult.groupCount} 个、检查项 ${parsedResult.itemCount} 条、警告 ${parsedResult.warnings.length} 条。`;
+      $('confirmImport').disabled=false;
+      toast(`校验完成：可导入 ${parsedResult.itemCount} 条检查项`);
+    }).catch(error=>{
+      $('validation').classList.add('show','error');
+      $('validation').innerHTML=`<b>文件读取失败</b><br>${esc(error.message||'无法读取Excel文件')}`;
+      $('confirmImport').disabled=true;
+      toast('文件读取失败，请检查模板格式');
+    }).finally(()=>{
+      button.disabled=false;button.textContent='重新校验';
+    });
   };
   $('confirmImport').onclick=()=>{
-    if($('confirmImport').disabled)return;
-    addLog('导入','检查项','6 条','企业检查项模板导入：新增 4 条、更新 2 条、错误 0 条','数据导入');
-    closeModal();renderItems();toast('导入成功，共处理 6 条检查项');
+    if($('confirmImport').disabled||!parsedResult||parsedResult.errors.length)return;
+    const replaceMode=$('importMode').value==='replace';
+    const summary=applyEnterpriseImport(parsedResult,replaceMode);
+    addLog('导入','检查项',`${parsedResult.itemCount} 条`,`${templateFile}：新增类型 ${summary.createdTypes}、新增分组 ${summary.createdGroups}、新增检查项 ${summary.createdItems}、更新检查项 ${summary.updatedItems}`,'数据导入');
+    closeModal();
+    expandedGroupKeys.clear();
+    renderDeviceFilterOptions();
+    renderTypeOptions();
+    renderItems();
+    switchTab('items');
+    toast(`导入成功：${summary.createdItems} 条新增，${summary.updatedItems} 条更新`);
   };
 }
 
