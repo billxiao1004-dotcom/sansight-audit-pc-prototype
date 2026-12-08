@@ -155,6 +155,17 @@
   .sub-text{font-size:11.5px;color:var(--text-3);line-height:1.45}
   .code{font-family:"SFMono-Regular",Consolas,monospace;font-size:11.5px;color:#46505F}
   .standard{max-width:380px;line-height:1.55;color:#3D4654;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .i18n-pair-table{min-width:900px;table-layout:fixed}
+  .i18n-pair-table td{vertical-align:top;line-height:1.6}
+  .i18n-pair-block{display:flex;flex-direction:column;gap:4px}
+  .i18n-pair-block b{font-size:12.5px;color:var(--text)}
+  .i18n-pair-block span{font-size:12.5px;color:var(--text-2)}
+  .i18n-type-pair{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:center;padding:13px 15px;margin-bottom:14px;border:1px solid #D8E4F5;border-radius:8px;background:#F7FAFF}
+  .i18n-type-pair .pair-label{font-size:11.5px;color:var(--text-3)}
+  .language-tabs{display:flex;flex-wrap:wrap;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--border)}
+  .lang-tab{height:30px;padding:0 10px;border:1px solid var(--border);border-radius:6px;background:#fff;color:var(--text-2);font-size:12px;display:inline-flex;align-items:center;gap:5px}
+  .lang-tab.on{border-color:var(--primary);background:var(--primary-bg);color:var(--primary);font-weight:600}
+  .rtl{direction:rtl;text-align:right}
   .center{text-align:center}
   .row-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}
   .link{color:var(--blue);font-size:12px}
@@ -543,6 +554,7 @@ let logs = [
 let currentTab = 'items';
 let editingItemId = null;
 let deleting = null;
+let enterpriseI18nLang = 'en';
 let languageState = [
   {code:'zh-CN',name:'简体中文',role:'基础语言',on:true,status:'已确认'},
   {code:'en',name:'英语',on:true,status:'已确认'},
@@ -1739,21 +1751,112 @@ function openImport(){
 
 function openLanguages(typeCode=''){
   const currentType=typeCode?typeByCode(typeCode):null;
-  showModal(`
-    <div class="dialog-head"><div class="dialog-title">多语言译文${currentType?' · '+esc(currentType.name):''}</div><button class="close" data-close>${ico('x')}</button></div>
-    <div class="dialog-body">
-      <div class="info-box"><b>语言口径：</b>简体中文为基础语言，共 15 种系统语言。译文按检查类型、分组、检查项和检查标准编码维护，支持翻译源数据导出、译文回传和状态确认。</div>
-      <div class="language-grid" id="langGrid"></div>
-    </div>
-    <div class="dialog-foot"><button class="btn" id="exportTransBtn">导出翻译源数据</button><button class="btn" id="importTransBtn">导入译文</button><button class="btn" data-close>取消</button><button class="btn primary" id="saveLang">保存启用状态</button></div>`,'wide');
-  const draw=()=>{
-    $('langGrid').innerHTML=languageState.map((x,i)=>`<div class="lang-card"><div class="lang-main"><b>${x.name}</b><span>${x.code} · ${x.status}</span></div>${x.role?'<span class="badge tenant">基础</span>':`<button class="switch ${x.on?'on':''}" data-lang="${i}"></button>`}</div>`).join('');
-    $('langGrid').querySelectorAll('[data-lang]').forEach(b=>b.onclick=()=>{const x=languageState[Number(b.dataset.lang)];if(x.role)return;x.on=!x.on;x.status=x.on?'翻译中':'未启用';draw()});
+  if(!currentType){toast('请从检查类型进入多语言译文');return}
+  const targets=languageState.filter(x=>!x.role);
+  if(!targets.some(x=>x.code===enterpriseI18nLang))enterpriseI18nLang='en';
+  const flat=[];
+  groups.filter(g=>g.ct===currentType.code).forEach(g=>{
+    items.filter(it=>it.ct===currentType.code&&it.groupCode===g.groupCode)
+      .sort((a,b)=>a.sort-b.sort)
+      .forEach(it=>flat.push({g,it}));
+  });
+  const itemTrans=lang=>currentType.itemTrans?.[lang]||{};
+  const langComplete=lang=>{
+    if(!String(currentType.typeTrans?.[lang]||'').trim())return false;
+    const translated=itemTrans(lang);
+    return flat.length>0&&flat.every(({it})=>{
+      const row=translated[it.itemCode];
+      return row&&String(row.group||'').trim()&&String(row.item||'').trim()&&String(row.standard||'').trim();
+    });
   };
-  draw();
-  $('exportTransBtn').onclick=()=>exportTranslationSource(typeCode);
-  $('importTransBtn').onclick=()=>toast('请选择导出后填写完成的译文文件进行校验');
-  $('saveLang').onclick=()=>{addLog('译文编辑','翻译数据',currentType?currentType.code:'LANG-PACK','更新企业启用语言与翻译确认状态');closeModal();toast('语言设置已保存')};
+  const completedLangs=targets.filter(x=>langComplete(x.code)).map(x=>x.code);
+  const buildTypePair=()=>{
+    const lang=targets.find(x=>x.code===enterpriseI18nLang)||targets[0];
+    const targetName=currentType.typeTrans?.[lang.code]||'';
+    return `<div class="i18n-pair-block"><span class="pair-label">检查类型 · 源文案（${esc(currentType.sourceLanguage||'简体中文')}）</span><b>${esc(currentType.name)}</b></div>
+      <div class="i18n-pair-block${['ar'].includes(lang.code)?' rtl':''}"><span class="pair-label">检查类型 · 译文（${esc(lang.name)}）</span><b>${targetName?esc(targetName):'暂无译文'}</b></div>
+      <button class="btn sm" data-edit-type-translation>编辑检查类型译文</button>`;
+  };
+  const buildTable=()=>{
+    const translated=itemTrans(enterpriseI18nLang);
+    const lang=targets.find(x=>x.code===enterpriseI18nLang)||targets[0];
+    const rtl=lang.code==='ar'?' rtl':'';
+    return `<table class="i18n-pair-table"><thead><tr><th style="width:180px">检查内容</th><th>源文案（${esc(currentType.sourceLanguage||'简体中文')}）</th><th>译文（${esc(lang.name)}）</th><th style="width:72px">操作</th></tr></thead><tbody>
+      ${flat.length?flat.map(({g,it})=>{
+        const r=translated[it.itemCode];
+        return `<tr>
+          <td><div class="i18n-pair-block"><b>${esc(it.name)}</b><span>分组：${esc(g.group)}</span></div></td>
+          <td><div class="i18n-pair-block"><span>检查项：${esc(it.name)}</span><span>检查标准：${esc(it.standard)}</span></div></td>
+          <td><div class="i18n-pair-block${rtl}">${r?`<b>检查项：${esc(r.item||'未填写')}</b><span>分组：${esc(r.group||'未填写')}</span><span>检查标准：${esc(r.standard||'未填写')}</span>`:'<span class="badge off">暂无译文</span>'}</div></td>
+          <td><button class="btn sm" data-edit-item-translation="${esc(it.itemCode)}">编辑译文</button></td>
+        </tr>`;
+      }).join(''):'<tr><td colspan="4"><div class="hierarchy-empty"><b>该检查类型暂无检查项</b></div></td></tr>'}
+    </tbody></table>`;
+  };
+  const coverage=targets.map(lang=>{
+    const complete=completedLangs.includes(lang.code);
+    return `<div class="lang-card"><div class="lang-main"><b>${lang.name}</b><span>${complete?'已完成翻译':'未完成'}</span></div><span class="badge ${complete?'ok':'off'}">${complete?'已翻译':'缺'}</span></div>`;
+  }).join('');
+  showDrawer(`
+    <div class="dialog-head"><div class="dialog-title">多语言译文</div>
+      <span class="badge tenant">产品组：${esc(currentType.productGroupName)}</span>
+      <span class="badge tenant">检查类型：${esc(currentType.name)}</span>
+      <span class="badge ${completedLangs.length?'ok':'off'}">已翻译 ${completedLangs.length} / 14 种语言</span>
+      <button class="close" data-close>${ico('x')}</button>
+    </div>
+    <div class="dialog-body">
+      <div class="language-tabs" id="enterpriseLangTabs">${targets.map(lang=>`<button class="lang-tab${lang.code===enterpriseI18nLang?' on':''}" data-lang="${lang.code}">${lang.name}${completedLangs.includes(lang.code)?'':' <span class="badge off">缺</span>'}</button>`).join('')}</div>
+      <div class="info-box">按“源语言文案 → 目标语言译文”逐条对照，可编辑目标语言的分组、检查项和检查标准；内部编码不对用户展示。</div>
+      <div class="i18n-type-pair" id="enterpriseTypeTranslation">${buildTypePair()}</div>
+      <div class="table-scroll" id="enterpriseI18nBody">${buildTable()}</div>
+      <div><div class="sub-text" style="margin-bottom:8px">14 种目标语言覆盖率</div><div class="language-grid">${coverage}</div></div>
+    </div>
+    <div class="dialog-foot"><button class="btn" data-close>关闭</button></div>`,'wide');
+  const bind=()=>{
+    $('enterpriseLangTabs').querySelectorAll('[data-lang]').forEach(btn=>btn.onclick=()=>{
+      enterpriseI18nLang=btn.dataset.lang;
+      $('enterpriseLangTabs').querySelectorAll('[data-lang]').forEach(tab=>tab.classList.toggle('on',tab.dataset.lang===enterpriseI18nLang));
+      $('enterpriseTypeTranslation').innerHTML=buildTypePair();
+      $('enterpriseI18nBody').innerHTML=buildTable();
+      bind();
+    });
+    $('enterpriseTypeTranslation').querySelector('[data-edit-type-translation]').onclick=()=>{
+      const lang=targets.find(x=>x.code===enterpriseI18nLang)||targets[0];
+      const current=currentType.typeTrans?.[lang.code]||'';
+      showModal(`<div class="dialog-head"><div class="dialog-title">编辑检查类型译文 · ${esc(lang.name)}</div><button class="close" data-close>${ico('x')}</button></div>
+        <div class="dialog-body"><div class="info-box">源文案（${esc(currentType.sourceLanguage||'简体中文')}）：<b>${esc(currentType.name)}</b></div>
+        <div class="form-item full"><label>检查类型名称（${esc(lang.name)}）</label><input class="inp" id="typeTranslationName" value="${esc(current)}" placeholder="请输入${esc(lang.name)}检查类型名称"></div></div>
+        <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="saveTypeTranslation">保存译文</button></div>`,'small');
+      $('saveTypeTranslation').onclick=()=>{
+        const value=$('typeTranslationName').value.trim();
+        if(!value)return toast('请填写检查类型译文');
+        currentType.typeTrans=currentType.typeTrans||{};
+        currentType.typeTrans[lang.code]=value;
+        addLog('译文编辑','检查类型',currentType.code,currentType.name,`${lang.name}检查类型名称已更新`);
+        closeModal();openLanguages(currentType.code);toast('检查类型译文已保存');
+      };
+    };
+    $('enterpriseI18nBody').querySelectorAll('[data-edit-item-translation]').forEach(btn=>btn.onclick=()=>{
+      const itemCode=btn.dataset.editItemTranslation;
+      const row=flat.find(entry=>entry.it.itemCode===itemCode);
+      const lang=targets.find(x=>x.code===enterpriseI18nLang)||targets[0];
+      const current=itemTrans(lang.code)[itemCode]||{group:'',item:'',standard:''};
+      showModal(`<div class="dialog-head"><div class="dialog-title">编辑译文 · ${esc(lang.name)}</div><span class="badge tenant">检查类型：${esc(currentType.name)}</span><button class="close" data-close>${ico('x')}</button></div>
+        <div class="dialog-body"><div class="info-box">源文案（${esc(currentType.sourceLanguage||'简体中文')}）<br><b>分组：</b>${esc(row.g.group)}<br><b>检查项：</b>${esc(row.it.name)}<br><b>检查标准：</b>${esc(row.it.standard)}</div>
+        <div class="form-grid" style="grid-template-columns:1fr"><div class="form-item"><label>分组名称（${esc(lang.name)}）</label><input class="inp" id="itemTransGroup" value="${esc(current.group)}"></div>
+        <div class="form-item"><label>检查项名称（${esc(lang.name)}）</label><input class="inp" id="itemTransName" value="${esc(current.item)}"></div>
+        <div class="form-item"><label>检查标准（${esc(lang.name)}）</label><textarea class="inp" id="itemTransStandard">${esc(current.standard)}</textarea></div></div></div>
+        <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="saveItemTranslation">保存译文</button></div>`,'small');
+      $('saveItemTranslation').onclick=()=>{
+        currentType.itemTrans=currentType.itemTrans||{};
+        currentType.itemTrans[lang.code]=currentType.itemTrans[lang.code]||{};
+        currentType.itemTrans[lang.code][itemCode]={group:$('itemTransGroup').value.trim(),item:$('itemTransName').value.trim(),standard:$('itemTransStandard').value.trim()};
+        addLog('译文编辑','检查项',itemCode,row.it.name,`${lang.name}译文已更新`);
+        closeModal();openLanguages(currentType.code);toast('译文已保存');
+      };
+    });
+  };
+  bind();
 }
 
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>switchTab(t.dataset.tab));
