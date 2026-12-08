@@ -163,6 +163,11 @@
   .i18n-pair-table .i18n-group-row td{background:#F7FAFF;border-top:1px solid #DCE5F6;border-bottom:1px solid #E7EDF8}
   .i18n-pair-table .i18n-group-row:hover td{background:#F1F6FF}
   .i18n-group-kind{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:5px;background:var(--blue-bg);color:var(--blue);font-size:11.5px;font-weight:700;white-space:nowrap}
+  .i18n-subsection{display:flex;flex-direction:column;gap:8px}
+  .i18n-section-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .i18n-section-head b{font-size:14px;color:var(--text)}
+  .i18n-section-head span{font-size:12px;color:var(--text-3)}
+  .i18n-group-table-wrap{max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:8px}
   .i18n-type-pair{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:center;padding:13px 15px;margin-bottom:14px;border:1px solid #D8E4F5;border-radius:8px;background:#F7FAFF}
   .i18n-type-pair .i18n-pair-block b{font-size:14px}
   .i18n-type-pair .pair-label{font-size:11.5px;color:var(--text-3)}
@@ -2045,32 +2050,38 @@ function openLanguages(typeCode=''){
       <div class="i18n-pair-block${['ar'].includes(lang.code)?' rtl':''}"><span class="pair-label">检查类型 · 译文（${esc(lang.name)}）</span><b>${targetName?esc(targetName):'暂无译文'}</b></div>
       <button class="i18n-edit-link" data-edit-type-translation>编辑检查类型译文</button>`;
   };
-  const buildTable=()=>{
-    const translated=itemTrans(enterpriseI18nLang);
+  const buildGroupTable=()=>{
     const lang=targets.find(x=>x.code===enterpriseI18nLang)||targets[0];
     const rtl=lang.code==='ar'?' rtl':'';
     const rows=typeGroups.map(g=>{
       const groupItems=flat.filter(entry=>entry.g.groupCode===g.groupCode);
       const groupTarget=groupTranslation(g,lang.code);
-      const groupRow=`<tr class="i18n-group-row">
+      return `<tr>
         <td><div class="i18n-pair-block"><span class="i18n-group-kind">分组</span><b>${esc(g.group)}</b></div></td>
-        <td><div class="i18n-pair-block"><span>分组：${esc(g.group)}</span><span>${groupItems.length} 项检查项</span></div></td>
+        <td><div class="i18n-pair-block"><span>${esc(g.group)}</span><span>${groupItems.length} 项检查项</span></div></td>
         <td><div class="i18n-pair-block${rtl}">${groupTarget?`<b>${esc(groupTarget)}</b>`:'<span class="i18n-empty-tag">暂无译文</span>'}</div></td>
-        <td><button class="i18n-edit-link" data-edit-group-translation="${esc(g.groupCode)}">编辑分组译文</button></td>
+        <td><button type="button" class="i18n-edit-link" data-edit-group-translation="${esc(g.groupCode)}">编辑分组译文</button></td>
       </tr>`;
-      const itemRows=groupItems.map(({it})=>{
-        const r=translated[it.itemCode]||{};
-        return `<tr>
-          <td><div class="i18n-pair-block"><b>${esc(it.name)}</b></div></td>
-          <td><div class="i18n-pair-block"><span>检查项：${esc(it.name)}</span><span>检查标准：${esc(it.standard)}</span></div></td>
-          <td><div class="i18n-pair-block${rtl}">${String(r.item||'').trim()||String(r.standard||'').trim()?`${r.item?`<b>检查项：${esc(r.item)}</b>`:''}${r.standard?`<span>检查标准：${esc(r.standard)}</span>`:''}`:'<span class="i18n-empty-tag">暂无译文</span>'}</div></td>
-          <td><button class="i18n-edit-link" data-edit-item-translation="${esc(it.itemCode)}">编辑译文</button></td>
-        </tr>`;
-      }).join('');
-      return groupRow+itemRows;
     }).join('');
-    return `<table class="i18n-pair-table"><thead><tr><th style="width:180px">检查内容</th><th>源文案（${esc(currentType.sourceLanguage||'简体中文')}）</th><th>译文（${esc(lang.name)}）</th><th style="width:112px">操作</th></tr></thead><tbody>
+    return `<table class="i18n-pair-table"><thead><tr><th style="width:180px">分组</th><th>源文案（${esc(currentType.sourceLanguage||'简体中文')}）</th><th>译文（${esc(lang.name)}）</th><th style="width:112px">操作</th></tr></thead><tbody>
       ${rows||'<tr><td colspan="4"><div class="hierarchy-empty"><b>该检查类型暂无分组</b></div></td></tr>'}
+    </tbody></table>`;
+  };
+  const buildItemTable=()=>{
+    const translated=itemTrans(enterpriseI18nLang);
+    const lang=targets.find(x=>x.code===enterpriseI18nLang)||targets[0];
+    const rtl=lang.code==='ar'?' rtl':'';
+    const rows=flat.map(({g,it})=>{
+      const r=translated[it.itemCode]||{};
+      return `<tr>
+        <td><div class="i18n-pair-block"><b>${esc(it.name)}</b><span>分组：${esc(g.group)}</span></div></td>
+        <td><div class="i18n-pair-block"><span>检查项：${esc(it.name)}</span><span>检查标准：${esc(it.standard)}</span></div></td>
+        <td><div class="i18n-pair-block${rtl}">${String(r.item||'').trim()||String(r.standard||'').trim()?`${r.item?`<b>检查项：${esc(r.item)}</b>`:''}${r.standard?`<span>检查标准：${esc(r.standard)}</span>`:''}`:'<span class="i18n-empty-tag">暂无译文</span>'}</div></td>
+        <td><button type="button" class="i18n-edit-link" data-edit-item-translation="${esc(it.itemCode)}">编辑译文</button></td>
+      </tr>`;
+    }).join('');
+    return `<table class="i18n-pair-table"><thead><tr><th style="width:180px">检查项</th><th>源文案（${esc(currentType.sourceLanguage||'简体中文')}）</th><th>译文（${esc(lang.name)}）</th><th style="width:112px">操作</th></tr></thead><tbody>
+      ${rows||'<tr><td colspan="4"><div class="hierarchy-empty"><b>该检查类型暂无检查项</b></div></td></tr>'}
     </tbody></table>`;
   };
   const coverage=targets.map(lang=>{
@@ -2101,7 +2112,14 @@ function openLanguages(typeCode=''){
       <div id="enterpriseLanguageNotice">${buildLanguageNotice()}</div>
       <div class="i18n-notice warn">${ico('warn')}<span>当前页面已覆盖<b>手工编辑译文、导出翻译数据和导入译文</b>；导入时会校验对象编码、目标语言和源文案版本，翻译审核状态流转由生产接口实现。</span></div>
       <div class="i18n-type-pair" id="enterpriseTypeTranslation">${buildTypePair()}</div>
-      <div class="table-scroll" id="enterpriseI18nBody">${buildTable()}</div>
+      <div class="i18n-subsection">
+        <div class="i18n-section-head"><b>分组译文</b><span>分组作为独立对象维护，修改后只作用于当前分组。</span></div>
+        <div class="i18n-group-table-wrap" id="enterpriseGroupTranslationBody">${buildGroupTable()}</div>
+      </div>
+      <div class="i18n-subsection">
+        <div class="i18n-section-head"><b>检查项译文</b><span>检查项和检查标准单独维护，不覆盖分组译文。</span></div>
+        <div class="table-scroll" id="enterpriseI18nBody">${buildItemTable()}</div>
+      </div>
       <div><div class="i18n-drawer-cover-title">14 种目标语言覆盖率</div>${coverage}</div>
     </div>
     <div class="dialog-foot">
@@ -2119,7 +2137,8 @@ function openLanguages(typeCode=''){
       $('enterpriseLangTabs').querySelectorAll('[data-lang]').forEach(tab=>tab.classList.toggle('on',tab.dataset.lang===enterpriseI18nLang));
       $('enterpriseLanguageNotice').innerHTML=buildLanguageNotice();
       $('enterpriseTypeTranslation').innerHTML=buildTypePair();
-      $('enterpriseI18nBody').innerHTML=buildTable();
+      $('enterpriseGroupTranslationBody').innerHTML=buildGroupTable();
+      $('enterpriseI18nBody').innerHTML=buildItemTable();
       bind();
     });
     $('enterpriseTypeTranslation').querySelector('[data-edit-type-translation]').onclick=()=>{
@@ -2138,7 +2157,7 @@ function openLanguages(typeCode=''){
         closeModal();openLanguages(currentType.code);toast('检查类型译文已保存');
       };
     };
-    $('enterpriseI18nBody').querySelectorAll('[data-edit-group-translation]').forEach(btn=>btn.onclick=()=>{
+    $('enterpriseGroupTranslationBody').querySelectorAll('[data-edit-group-translation]').forEach(btn=>btn.onclick=()=>{
       const groupCode=btn.dataset.editGroupTranslation;
       const group=typeGroups.find(g=>g.groupCode===groupCode);
       if(!group)return;

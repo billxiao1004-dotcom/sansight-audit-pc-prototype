@@ -232,7 +232,7 @@ tbody tr:hover{background:#fcfdff}
 .tag.info{background:var(--primary-l);color:var(--primary)}
 .tag.danger{background:var(--danger-l);color:var(--danger)}
 .rowacts{display:flex;gap:4px;white-space:nowrap}
-.lk{color:var(--primary);cursor:pointer;font-size:12.5px;padding:2px 4px;border-radius:4px}
+.lk{color:var(--primary);cursor:pointer;font-size:12.5px;padding:2px 4px;border-radius:4px;border:0;background:transparent;font-family:inherit;display:inline-flex;align-items:center}
 .lk:hover{background:var(--primary-l)}
 .lk.d{color:var(--danger)}
 .lk.d:hover{background:var(--danger-l)}
@@ -315,6 +315,11 @@ tbody tr:hover{background:#fcfdff}
 .i18n-pair-table .i18n-group-row td{background:#f7faff;border-top:1px solid #dce5f6;border-bottom:1px solid #e7edf8}
 .i18n-pair-table .i18n-group-row:hover td{background:#f1f6ff}
 .i18n-group-kind{display:inline-flex;align-items:center;padding:2px 8px;border-radius:5px;background:var(--primary-l);color:var(--primary);font-size:11.5px;font-weight:600;white-space:nowrap}
+.i18n-subsection{display:flex;flex-direction:column;gap:8px}
+.i18n-section-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.i18n-section-head b{font-size:14px;color:var(--text)}
+.i18n-section-head span{font-size:12px;color:var(--text3)}
+.i18n-group-table-wrap{max-height:300px;overflow:auto;border:1px solid var(--border);border-radius:8px}
 .i18n-type-pair{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:center;padding:13px 15px;margin-bottom:14px;border:1px solid #dce5f6;border-radius:8px;background:#f7faff}
 .i18n-type-pair .i18n-pair-block b{font-size:14px}
 .i18n-type-pair .pair-label{font-size:11.5px;color:var(--text3)}
@@ -2368,10 +2373,10 @@ function openI18N(t, bu){
     const dir = RTL.includes(I18N_LANG) ? ' rtl' : '';
     return '<div class="i18n-pair-block"><span class="pair-label">检查类型 · 源文案（' + esc(t.sourceLanguage || '简体中文') + '）</span><b>' + esc(t.name) + '</b></div>'
       + '<div class="i18n-pair-block' + dir + '"><span class="pair-label">检查类型 · 译文（' + esc(targetLanguage) + '）</span><b>' + (targetName ? esc(targetName) : '暂无译文') + '</b></div>'
-      + '<span class="lk" data-type-i18n>编辑检查类型译文</span>';
+      + '<button type="button" class="lk" data-type-i18n>编辑检查类型译文</button>';
   };
 
-  const buildTable = () => {
+  const buildGroupTable = () => {
     const m = transMap(I18N_LANG);
     const dir = RTL.includes(I18N_LANG) ? ' rtl' : '';
     const sourceLanguage = t.sourceLanguage || '简体中文';
@@ -2379,27 +2384,36 @@ function openI18N(t, bu){
     const rows = t.groups.map(g => {
       const groupEntries = flat.filter(entry => entry.g.gpCode === g.gpCode);
       const groupTarget = groupEntries[0] ? (m[groupEntries[0].it.itCode] || {}).group || '' : '';
-      const groupRow = '<tr class="i18n-group-row">'
+      return '<tr>'
         + '<td><div class="i18n-pair-block"><span class="i18n-group-kind">分组</span><b>' + esc(g.name) + '</b></div></td>'
-        + '<td><div class="i18n-pair-block"><span>分组：' + esc(g.name) + '</span><span>' + groupEntries.length + ' 项检查项</span></div></td>'
+        + '<td><div class="i18n-pair-block"><span>' + esc(g.name) + '</span><span>' + groupEntries.length + ' 项检查项</span></div></td>'
         + '<td><div class="i18n-pair-block' + dir + '">' + (groupTarget
             ? '<b>' + esc(groupTarget) + '</b>'
             : '<span class="tag warn">暂无译文</span>') + '</div></td>'
-        + '<td><span class="lk" data-group-i18n="' + g.gpCode + '">编辑分组译文</span></td></tr>';
-      const itemRows = groupEntries.map(({it}) => {
-        const r = m[it.itCode] || {};
-        return '<tr>'
-          + '<td><div class="i18n-pair-block"><b>' + esc(it.name) + '</b></div></td>'
-          + '<td><div class="i18n-pair-block"><span>检查项：' + esc(it.name) + '</span><span>检查标准：' + esc(it.standard) + '</span></div></td>'
-          + '<td><div class="i18n-pair-block' + dir + '">' + ((r.item || r.standard)
-              ? (r.item ? '<b>检查项：' + esc(r.item) + '</b>' : '') + (r.standard ? '<span>检查标准：' + esc(r.standard) + '</span>' : '')
-              : '<span class="tag warn">暂无译文</span>') + '</div></td>'
-          + '<td><span class="lk" data-i18n="' + it.itCode + '">编辑译文</span></td></tr>';
-      }).join('');
-      return groupRow + itemRows;
+        + '<td><button type="button" class="lk" data-group-i18n="' + g.gpCode + '">编辑分组译文</button></td></tr>';
     }).join('');
-    return '<table class="i18n-pair-table"><thead><tr><th style="width:180px">检查内容</th><th>源文案（' + esc(sourceLanguage) + '）</th><th>译文（' + esc(targetLanguage) + '）</th><th style="width:112px">操作</th></tr></thead><tbody>'
+    return '<table class="i18n-pair-table"><thead><tr><th style="width:180px">分组</th><th>源文案（' + esc(sourceLanguage) + '）</th><th>译文（' + esc(targetLanguage) + '）</th><th style="width:112px">操作</th></tr></thead><tbody>'
       + (rows || '<tr><td colspan="4" class="mut" style="padding:16px">该检查类型下暂无分组</td></tr>')
+      + '</tbody></table>';
+  };
+
+  const buildItemTable = () => {
+    const m = transMap(I18N_LANG);
+    const dir = RTL.includes(I18N_LANG) ? ' rtl' : '';
+    const sourceLanguage = t.sourceLanguage || '简体中文';
+    const targetLanguage = (LANGS.find(l => l[0] === I18N_LANG) || [])[1];
+    const rows = flat.map(({g, it}) => {
+      const r = m[it.itCode] || {};
+      return '<tr>'
+        + '<td><div class="i18n-pair-block"><b>' + esc(it.name) + '</b><span>分组：' + esc(g.name) + '</span></div></td>'
+        + '<td><div class="i18n-pair-block"><span>检查项：' + esc(it.name) + '</span><span>检查标准：' + esc(it.standard) + '</span></div></td>'
+        + '<td><div class="i18n-pair-block' + dir + '">' + ((r.item || r.standard)
+            ? (r.item ? '<b>检查项：' + esc(r.item) + '</b>' : '') + (r.standard ? '<span>检查标准：' + esc(r.standard) + '</span>' : '')
+            : '<span class="tag warn">暂无译文</span>') + '</div></td>'
+        + '<td><button type="button" class="lk" data-i18n="' + it.itCode + '">编辑译文</button></td></tr>';
+    }).join('');
+    return '<table class="i18n-pair-table"><thead><tr><th style="width:180px">检查项</th><th>源文案（' + esc(sourceLanguage) + '）</th><th>译文（' + esc(targetLanguage) + '）</th><th style="width:112px">操作</th></tr></thead><tbody>'
+      + (rows || '<tr><td colspan="4" class="mut" style="padding:16px">该检查类型下暂无检查项</td></tr>')
       + '</tbody></table>';
   };
 
@@ -2419,7 +2433,10 @@ function openI18N(t, bu){
     + '<div class="notice w" style="margin-bottom:12px">'+icon('warn')
     + '<span>当前原型覆盖<b>手工编辑译文</b>；翻译模板导出/回传、源文案版本和翻译状态流转为生产实现要求，当前未在本页面演示。</span></div>'
     + '<div class="i18n-type-pair" id="i18nTypePair">' + buildTypePair() + '</div>'
-    + '<div id="i18nBody">' + buildTable() + '</div>'
+    + '<div class="i18n-subsection"><div class="i18n-section-head"><b>分组译文</b><span>分组作为独立对象维护，修改后只作用于当前分组。</span></div>'
+    + '<div class="i18n-group-table-wrap" id="i18nGroupBody">' + buildGroupTable() + '</div></div>'
+    + '<div class="i18n-subsection"><div class="i18n-section-head"><b>检查项译文</b><span>检查项和检查标准单独维护，不覆盖分组译文。</span></div>'
+    + '<div id="i18nBody">' + buildItemTable() + '</div></div>'
     + '<div style="margin-top:20px"><div class="mut" style="font-size:12px;margin-bottom:8px">14 种目标语言覆盖率</div>' + covRow + '</div>'
     + '</div>'
     + '<div class="dft"><button class="btn" data-close>关闭</button></div>', true);
@@ -2427,7 +2444,8 @@ function openI18N(t, bu){
   const refresh = () => {
     $('#i18nTabs').querySelectorAll('.tab').forEach(el => el.classList.toggle('on', el.dataset.lang === I18N_LANG));
     $('#i18nTypePair').innerHTML = buildTypePair();
-    $('#i18nBody').innerHTML = buildTable();
+    $('#i18nGroupBody').innerHTML = buildGroupTable();
+    $('#i18nBody').innerHTML = buildItemTable();
     bindI18N();
   };
   const bindI18N = () => {
@@ -2453,7 +2471,7 @@ function openI18N(t, bu){
         closeAll(); openI18N(t, bu);
       };
     };
-    $('#i18nBody').querySelectorAll('[data-group-i18n]').forEach(el => el.onclick = () => {
+    $('#i18nGroupBody').querySelectorAll('[data-group-i18n]').forEach(el => el.onclick = () => {
       const gpCode = el.dataset.groupI18n;
       const group = t.groups.find(g => g.gpCode === gpCode);
       if (!group) return;
