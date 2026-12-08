@@ -859,6 +859,7 @@ const DATA = {"bus":[{"code":"重机","name":"轮式/履带式工程机械","typ
 /* ================= 基础 ================= */
 const LANGS = [['en','英语'],['id','印尼语'],['es','西班牙语'],['pt','葡萄牙语'],['fr','法语'],['th','泰语'],
   ['ar','阿拉伯语'],['ru','俄语'],['de','德语'],['it','意大利语'],['km','柬埔寨语'],['ko','韩语'],['vi','越南语'],['ms','马来语']];
+const SOURCE_LANGUAGE_CODE_BY_NAME = {'简体中文':'zh','English':'en','Bahasa Indonesia':'id','Español':'es','Português':'pt','Français':'fr','ไทย':'th','العربية':'ar','Русский':'ru','Deutsch':'de','Italiano':'it','ភាសាខ្មែរ':'km','한국어':'ko','Tiếng Việt':'vi','Bahasa Melayu':'ms'};
 const RTL = ['ar'];
 const $ = s => document.querySelector(s);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2166,7 +2167,7 @@ function openTypeDrawer(t, bu, isNew){
         if (!BU_ORDER.includes(buValue)) BU_ORDER.push(buValue);
       }
       targetBu.types.push({ctCode:code, name, deviceType:dev, deviceGroup:grp, sort:+$('#ftSort').value||1,
-        sourceLanguage, scope:'SYSTEM', tenantId:null, companyId:null, groups:[], languages:[], trans:{}, itemCount:0, groupCount:0});
+        sourceLanguage, scope:'SYSTEM', tenantId:null, companyId:null, groups:[], languages:[], trans:{}, groupTrans:{}, itemCount:0, groupCount:0});
       OFF.type.add(code);
       addLog('新增','检查类型',code,name,[{k:'事业部',o:'',n:buValue},{k:'检查类型名称',o:'',n:name},{k:'产品组',o:'',n:dev},{k:'源语言',o:'',n:sourceLanguage},{k:'状态',o:'',n:'默认禁用'}]);
       toast('已创建；默认禁用');
@@ -2358,22 +2359,32 @@ let I18N_LANG = 'en';
 function openI18N(t, bu){
   const flat = [];
   for (const g of t.groups) for (const it of g.items) flat.push({g, it});
-  const langs = LANGS.map(([code]) => code).filter(code => {
+  t.groupTrans = t.groupTrans || {};
+  const groupTranslated = (g, lang) => {
+    const direct = t.groupTrans?.[lang]?.[g.gpCode];
+    if (String(direct || '').trim()) return direct;
+    const index = flat.findIndex(entry => entry.g.gpCode === g.gpCode);
+    return index >= 0 ? ((t.trans?.[lang]?.[index] || {}).group || '') : '';
+  };
+  const sourceLanguageCode = SOURCE_LANGUAGE_CODE_BY_NAME[t.sourceLanguage || '简体中文'] || '';
+  const targetLangList = LANGS.filter(([code]) => code !== sourceLanguageCode);
+  const langs = targetLangList.map(([code]) => code).filter(code => {
     if (!String((t.typeTrans && t.typeTrans[code]) || '').trim()) return false;
+    if (!t.groups.every(g => String(groupTranslated(g, code) || '').trim())) return false;
     const translated = (t.trans && t.trans[code]) || [];
     return flat.every((_, index) => {
       const row = translated[index];
-      return row && String(row.group || '').trim() && String(row.item || '').trim() && String(row.standard || '').trim();
+      return row && String(row.item || '').trim() && String(row.standard || '').trim();
     });
   });
-  if (!langs.includes(I18N_LANG)) I18N_LANG = langs[0] || 'en';
+  if (!targetLangList.some(([code]) => code === I18N_LANG)) I18N_LANG = langs[0] || targetLangList[0][0];
   const transMap = (lang) => {
     const arr = (t.trans && t.trans[lang]) || [];
     const m = {};
     arr.forEach((row, k) => { if (flat[k]) m[flat[k].it.itCode] = row; });
     return m;
   };
-  const covRow = LANGS.map(([code, name]) => {
+  const covRow = targetLangList.map(([code, name]) => {
     const has = langs.includes(code);
     const pct = flat.length && has ? 100 : 0;
     return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #f2f3f5">'
@@ -2383,7 +2394,7 @@ function openI18N(t, bu){
   }).join('');
 
   const buildTypePair = () => {
-    const targetLanguage = (LANGS.find(l => l[0] === I18N_LANG) || [])[1];
+    const targetLanguage = (targetLangList.find(l => l[0] === I18N_LANG) || [])[1];
     const targetName = (t.typeTrans && t.typeTrans[I18N_LANG]) || '';
     const dir = RTL.includes(I18N_LANG) ? ' rtl' : '';
     return '<div class="i18n-pair-block"><span class="pair-label">检查类型 · 源文案（' + esc(t.sourceLanguage || '简体中文') + '）</span><b>' + esc(t.name) + '</b></div>'
@@ -2395,10 +2406,10 @@ function openI18N(t, bu){
     const m = transMap(I18N_LANG);
     const dir = RTL.includes(I18N_LANG) ? ' rtl' : '';
     const sourceLanguage = t.sourceLanguage || '简体中文';
-    const targetLanguage = (LANGS.find(l => l[0] === I18N_LANG) || [])[1];
+    const targetLanguage = (targetLangList.find(l => l[0] === I18N_LANG) || [])[1];
     const rows = t.groups.map(g => {
       const groupEntries = flat.filter(entry => entry.g.gpCode === g.gpCode);
-      const groupTarget = groupEntries[0] ? (m[groupEntries[0].it.itCode] || {}).group || '' : '';
+      const groupTarget = groupTranslated(g, I18N_LANG);
       const groupRow = '<tr class="i18n-group-row">'
         + '<td><div class="i18n-pair-block"><span class="i18n-group-kind">分组</span><b>' + esc(g.name) + '</b></div></td>'
         + '<td><div class="i18n-pair-block"><span>' + esc(g.name) + '</span><span>' + groupEntries.length + ' 项检查项</span></div></td>'
@@ -2426,10 +2437,10 @@ function openI18N(t, bu){
   openDrawer('<div class="dhd"><h3>多语言译文</h3>'
     + '<span class="tag info">产品组：' + esc(t.deviceType) + '</span>'
     + '<span class="tag info">检查类型：' + esc(t.name) + '</span>'
-    + '<span class="tag ' + (langs.length ? 'on' : 'warn') + '">已翻译 ' + langs.length + ' / 14 种语言</span>'
+    + '<span class="tag ' + (langs.length ? 'on' : 'warn') + '">已翻译 ' + langs.length + ' / ' + targetLangList.length + ' 种语言</span>'
     + '<button class="x" data-close>' + icon('x') + '</button></div>'
     + '<div class="dbd">'
-    + '<div class="tabs" id="i18nTabs">' + LANGS.map(([c, n]) =>
+    + '<div class="tabs" id="i18nTabs">' + targetLangList.map(([c, n]) =>
         '<div class="tab' + (c === I18N_LANG ? ' on' : '') + '" data-lang="' + c + '">' + n
         + (langs.includes(c) ? '' : ' <span class="tag warn" style="margin-left:4px">缺</span>') + '</div>').join('') + '</div>'
     + '<div class="notice ' + (langs.includes(I18N_LANG) ? 'i' : 'w') + '" style="margin-bottom:12px">' + icon('warn')
@@ -2437,11 +2448,11 @@ function openI18N(t, bu){
         ? '按“源语言文案 → 目标语言译文”逐条对照，可编辑目标语言的分组、检查项和检查标准。'
         : '该语言<b>暂无译文</b>。译文不做自动回退，APP 端缺失时按未翻译处理，避免误展示中文原文。') + '</span></div>'
     + '<div class="notice w" style="margin-bottom:12px">'+icon('warn')
-    + '<span>当前原型覆盖<b>手工编辑译文</b>；翻译模板导出/回传、源文案版本和翻译状态流转为生产实现要求，当前未在本页面演示。</span></div>'
+    + '<span>当前原型覆盖<b>检查类型、分组、检查项和检查标准的手工译文编辑</b>；翻译模板导出/回传、源文案版本和翻译状态流转为生产实现要求，当前未在本页面演示。</span></div>'
     + '<div class="i18n-type-pair" id="i18nTypePair">' + buildTypePair() + '</div>'
     + '<div class="i18n-subsection"><div class="i18n-section-head"><b>分组与检查项译文</b><span>按“分组 → 检查项”层级连续维护，检查项缩进显示。</span></div>'
     + '<div id="i18nBody">' + buildHierarchyTable() + '</div></div>'
-    + '<div style="margin-top:20px"><div class="mut" style="font-size:12px;margin-bottom:8px">14 种目标语言覆盖率</div>' + covRow + '</div>'
+    + '<div style="margin-top:20px"><div class="mut" style="font-size:12px;margin-bottom:8px">' + targetLangList.length + ' 种目标语言覆盖率</div>' + covRow + '</div>'
     + '</div>'
     + '<div class="dft"><button class="btn" data-close>关闭</button></div>', true);
 
@@ -2453,7 +2464,7 @@ function openI18N(t, bu){
   };
   const bindI18N = () => {
     $('#i18nTypePair').querySelector('[data-type-i18n]').onclick = () => {
-      const langName = (LANGS.find(l => l[0] === I18N_LANG) || [])[1];
+      const langName = (targetLangList.find(l => l[0] === I18N_LANG) || [])[1];
       const currentName = (t.typeTrans && t.typeTrans[I18N_LANG]) || '';
       const dir = RTL.includes(I18N_LANG) ? 'dir="rtl"' : '';
       openModal('<div class="dhd"><h3>编辑检查类型译文 · ' + langName + '</h3>'
@@ -2478,10 +2489,10 @@ function openI18N(t, bu){
       const gpCode = el.dataset.groupI18n;
       const group = t.groups.find(g => g.gpCode === gpCode);
       if (!group) return;
-      const langName = (LANGS.find(l => l[0] === I18N_LANG) || [])[1];
+      const langName = (targetLangList.find(l => l[0] === I18N_LANG) || [])[1];
       const dir = RTL.includes(I18N_LANG) ? 'dir="rtl"' : '';
       const entries = flat.filter(entry => entry.g.gpCode === gpCode);
-      const currentName = entries[0] ? ((transMap(I18N_LANG)[entries[0].it.itCode] || {}).group || '') : '';
+      const currentName = groupTranslated(group, I18N_LANG);
       openModal('<div class="dhd"><h3>编辑分组译文 · ' + langName + '</h3>'
         + '<span class="tag info">检查类型：' + esc(t.name) + '</span><button class="x" data-close>' + icon('x') + '</button></div>'
         + '<div class="dbd"><div class="notice i" style="margin-bottom:12px">' + icon('warn')
@@ -2496,6 +2507,8 @@ function openI18N(t, bu){
         if (!t.trans[I18N_LANG]){
           t.trans[I18N_LANG] = flat.map(f => ({gp:f.g.gpCode, group:'', item:'', standard:''}));
         }
+        t.groupTrans[I18N_LANG] = t.groupTrans[I18N_LANG] || {};
+        t.groupTrans[I18N_LANG][gpCode] = value;
         entries.forEach(entry => {
           const idx = flat.findIndex(f => f.it.itCode === entry.it.itCode);
           if (!t.trans[I18N_LANG][idx]) t.trans[I18N_LANG][idx] = {gp:gpCode, group:'', item:'', standard:''};
@@ -2511,8 +2524,8 @@ function openI18N(t, bu){
       const code = el.dataset.i18n, row = flat.find(f => f.it.itCode === code);
       const m = transMap(I18N_LANG);
       const cur = m[code] || {group:'', item:'', standard:''};
-      const preservedGroup = cur.group || '';
-      const langName = (LANGS.find(l => l[0] === I18N_LANG) || [])[1];
+      const preservedGroup = cur.group || groupTranslated(row.g, I18N_LANG);
+      const langName = (targetLangList.find(l => l[0] === I18N_LANG) || [])[1];
       const dir = RTL.includes(I18N_LANG) ? 'dir="rtl"' : '';
       openModal('<div class="dhd"><h3>编辑译文 · ' + langName + '</h3>'
         + '<span class="tag info">检查类型：' + esc(t.name) + '</span><button class="x" data-close>' + icon('x') + '</button></div>'
@@ -3127,7 +3140,7 @@ function simpApplyImport(){
     if (!type){
       type = {ctCode:nextCode('CT'),name:row.typeName,deviceType:row.productNameCanonical,deviceGroup:String(row.productId),
         sourceLanguage:row.sourceLanguage || '简体中文',sort:bu.types.length+1,scope:'SYSTEM',tenantId:null,companyId:null,
-        groups:[],languages:[],trans:{},itemCount:0,groupCount:0};
+        groups:[],languages:[],trans:{},groupTrans:{},itemCount:0,groupCount:0};
       bu.types.push(type); created.types++;
     }
     let group = row.gpCode ? type.groups.find(g => g.gpCode === row.gpCode) : type.groups.find(g =>

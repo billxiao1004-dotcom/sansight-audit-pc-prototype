@@ -2031,8 +2031,9 @@ function openImport(){
 function openLanguages(typeCode=''){
   const currentType=typeCode?typeByCode(typeCode):null;
   if(!currentType){toast('请从检查类型进入多语言译文');return}
-  const targets=languageState.filter(x=>!x.role);
-  if(!targets.some(x=>x.code===enterpriseI18nLang))enterpriseI18nLang='en';
+  const sourceLanguageCode=SOURCE_LANGUAGE_CODE_BY_NAME[currentType.sourceLanguage||'简体中文'];
+  const targets=languageState.filter(x=>!x.role&&x.code!==sourceLanguageCode);
+  if(!targets.some(x=>x.code===enterpriseI18nLang))enterpriseI18nLang=targets[0]?.code||'en';
   const flat=[];
   const typeGroups=groups.filter(g=>g.ct===currentType.code);
   typeGroups.forEach(g=>{
@@ -2112,7 +2113,7 @@ function openLanguages(typeCode=''){
     <div class="dialog-head"><div class="dialog-title">多语言译文</div>
       <span class="badge tenant">产品组：${esc(currentType.productGroupName)}</span>
       <span class="badge tenant">检查类型：${esc(currentType.name)}</span>
-      <span class="badge ${completedLangs.length?'ok':'off'}">已翻译 ${completedLangs.length} / 14 种语言</span>
+      <span class="badge ${completedLangs.length?'ok':'off'}">已翻译 ${completedLangs.length} / ${targets.length} 种语言</span>
       <button class="close" data-close>${ico('x')}</button>
     </div>
     <div class="dialog-body">
@@ -2124,7 +2125,7 @@ function openLanguages(typeCode=''){
         <div class="i18n-section-head"><b>分组与检查项译文</b><span>按“分组 → 检查项”层级连续维护，检查项缩进显示。</span></div>
         <div class="table-scroll" id="enterpriseI18nBody">${buildHierarchyTable()}</div>
       </div>
-      <div><div class="i18n-drawer-cover-title">14 种目标语言覆盖率</div>${coverage}</div>
+      <div><div class="i18n-drawer-cover-title">${targets.length} 种目标语言覆盖率</div>${coverage}</div>
     </div>
     <div class="dialog-foot">
       <div class="i18n-drawer-actions">
