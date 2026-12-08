@@ -1956,16 +1956,27 @@ function openNewItemDrawer(initialCt, initialGp){
 }
 
 /* ================= 抽屉 / 弹窗 ================= */
+let modalReturnAction = null;
 function openMask(show){ $('#mask').classList.toggle('hide', !show); }
-function closeAll(){ $('#drawer').classList.add('hide'); $('#modal').classList.add('hide'); openMask(false); }
-$('#mask').onclick = closeAll;
+function closeAll(){ modalReturnAction = null; $('#drawer').classList.add('hide'); $('#modal').classList.add('hide'); openMask(false); }
+function closeModalAndRestore(){
+  const action = modalReturnAction;
+  modalReturnAction = null;
+  $('#modal').classList.add('hide');
+  $('#modal').innerHTML = '';
+  openMask(true);
+  if (typeof action === 'function') action();
+}
+$('#mask').onclick = () => modalReturnAction ? closeModalAndRestore() : closeAll();
 function openDrawer(html, wide){
+  modalReturnAction = null;
   const d = $('#drawer'); d.className = 'drawer' + (wide ? ' wide' : ''); d.innerHTML = html; d.classList.remove('hide'); openMask(true);
   d.querySelectorAll('[data-close]').forEach(el => el.onclick = closeAll);
 }
-function openModal(html, wide){
+function openModal(html, wide, returnAction = null){
+  modalReturnAction = typeof returnAction === 'function' ? returnAction : null;
   const m = $('#modal'); m.className = 'modal' + (wide ? ' wide' : ''); m.innerHTML = html; m.classList.remove('hide'); openMask(true);
-  m.querySelectorAll('[data-close]').forEach(el => el.onclick = closeAll);
+  m.querySelectorAll('[data-close]').forEach(el => el.onclick = () => modalReturnAction ? closeModalAndRestore() : closeAll());
 }
 const roField = (label, code) => '<div class="fi"><label>' + label + '<span class="hint">（系统生成，只读）</span></label>'
   + '<div class="ro">' + code + '<span class="cp" onclick="navigator.clipboard&&navigator.clipboard.writeText(\'' + code + '\')">复制</span></div></div>';
@@ -2451,7 +2462,7 @@ function openI18N(t, bu){
         + '<span>源文案（' + esc(t.sourceLanguage || '简体中文') + '）：<b>' + esc(t.name) + '</b></span></div>'
         + '<div class="form" style="grid-template-columns:1fr"><div class="fi"><label>检查类型名称（' + langName + '）</label>'
         + '<input class="inp" id="trTypeName" ' + dir + ' value="' + esc(currentName) + '" placeholder="请输入 ' + langName + ' 检查类型名称"></div></div></div>'
-        + '<div class="dft"><button class="btn" data-close>取消</button><button class="btn pri" id="trTypeSave">保存译文</button></div>');
+        + '<div class="dft"><button class="btn" data-close>取消</button><button class="btn pri" id="trTypeSave">保存译文</button></div>', false, () => openI18N(t, bu));
       $('#trTypeSave').onclick = () => {
         const value = $('#trTypeName').value.trim();
         if (!value) return toast('请填写检查类型译文');
@@ -2477,7 +2488,7 @@ function openI18N(t, bu){
         + '<span>源文案（' + esc(t.sourceLanguage || '简体中文') + '）：<b>' + esc(group.name) + '</b></span></div>'
         + '<div class="form" style="grid-template-columns:1fr"><div class="fi"><label>分组名称（' + langName + '）</label>'
         + '<input class="inp" id="trGroupName" ' + dir + ' value="' + esc(currentName) + '" placeholder="请输入 ' + langName + ' 分组名称"></div></div></div>'
-        + '<div class="dft"><button class="btn" data-close>取消</button><button class="btn pri" id="trGroupSave">保存译文</button></div>');
+        + '<div class="dft"><button class="btn" data-close>取消</button><button class="btn pri" id="trGroupSave">保存译文</button></div>', false, () => openI18N(t, bu));
       $('#trGroupSave').onclick = () => {
         const value = $('#trGroupName').value.trim();
         if (!value) return toast('请填写分组译文');
@@ -2513,7 +2524,7 @@ function openI18N(t, bu){
         + '<div class="fi"><label>检查项名称（' + langName + '）</label><input class="inp" id="trI" ' + dir + ' value="' + esc(cur.item) + '"></div>'
         + '<div class="fi"><label>检查标准（' + langName + '）</label><textarea class="inp" id="trS" rows="4" ' + dir + '>' + esc(cur.standard) + '</textarea></div>'
         + '</div></div>'
-        + '<div class="dft"><button class="btn" data-close>取消</button><button class="btn pri" id="trSave">保存译文</button></div>');
+        + '<div class="dft"><button class="btn" data-close>取消</button><button class="btn pri" id="trSave">保存译文</button></div>', false, () => openI18N(t, bu));
       $('#trSave').onclick = () => {
         if (!t.trans) t.trans = {};
         if (!t.trans[I18N_LANG]){
@@ -2798,7 +2809,11 @@ $('#pgLookupKw').onkeydown = e => { if (e.key === 'Enter') renderProductGroupPag
 $('#pgBack').textContent = '返回检查项数据';
 $('#pgBack').onclick = () => goTab('data');
 $('#btnPgLookup').onclick = () => goTab('pg');
-window.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
+window.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (modalReturnAction) closeModalAndRestore();
+  else closeAll();
+});
 </script>
 <script>
 /* ================= 检查项导入 ================= */

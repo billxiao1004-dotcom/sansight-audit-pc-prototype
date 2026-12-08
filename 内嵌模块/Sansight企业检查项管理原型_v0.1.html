@@ -878,20 +878,30 @@ function renderProductGroupPage(){
   </tr>`).join(''):'<tr><td colspan="2"><div class="empty"><b>没有符合条件的产品组</b><span>调整查询条件后再试</span></div></td></tr>';
 }
 
+let modalReturnAction=null;
 function closeModal(){
+  modalReturnAction=null;
   $('modalMask').classList.remove('show','drawer-mode');
   $('dialog').className='dialog';
   $('dialog').innerHTML='';
 }
-function showModal(html,cls=''){
+function closeModalAndReturn(){
+  const returnAction=modalReturnAction;
+  modalReturnAction=null;
+  closeModal();
+  if(typeof returnAction==='function')returnAction();
+}
+function showModal(html,cls='',returnAction=null){
+  modalReturnAction=typeof returnAction==='function'?returnAction:null;
   $('modalMask').classList.remove('drawer-mode');
   $('dialog').className='dialog '+cls;
   $('dialog').innerHTML=html;
   $('modalMask').classList.add('show');
   $('dialog').querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=ico(el.dataset.icon));
-  $('dialog').querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',closeModal));
+  $('dialog').querySelectorAll('[data-close]').forEach(el=>el.addEventListener('click',()=>modalReturnAction?closeModalAndReturn():closeModal()));
 }
 function showDrawer(html,cls=''){
+  modalReturnAction=null;
   $('dialog').className='dialog side-drawer '+cls;
   $('dialog').innerHTML=html;
   $('modalMask').classList.add('show','drawer-mode');
@@ -1069,7 +1079,7 @@ function openTranslationImport(typeCode){
     <div class="dialog-foot">
       <button class="btn" id="translationImportCancel">返回多语言译文</button>
       <button class="btn primary" id="confirmTranslationImport" disabled>确认导入</button>
-    </div>`);
+    </div>`,'',()=>openLanguages(t.code));
   const back=()=>{closeModal();openLanguages(t.code)};
   $('translationImportClose').onclick=back;
   $('translationImportCancel').onclick=back;
@@ -2140,7 +2150,7 @@ function openLanguages(typeCode=''){
       showModal(`<div class="dialog-head"><div class="dialog-title">编辑检查类型译文 · ${esc(lang.name)}</div><button class="close" data-close>${ico('x')}</button></div>
         <div class="dialog-body"><div class="info-box">源文案（${esc(currentType.sourceLanguage||'简体中文')}）：<b>${esc(currentType.name)}</b></div>
         <div class="form-item full"><label>检查类型名称（${esc(lang.name)}）</label><input class="inp" id="typeTranslationName" value="${esc(current)}" placeholder="请输入${esc(lang.name)}检查类型名称"></div></div>
-        <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="saveTypeTranslation">保存译文</button></div>`,'small');
+        <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="saveTypeTranslation">保存译文</button></div>`,'small',()=>openLanguages(currentType.code));
       $('saveTypeTranslation').onclick=()=>{
         const value=$('typeTranslationName').value.trim();
         if(!value)return toast('请填写检查类型译文');
@@ -2159,7 +2169,7 @@ function openLanguages(typeCode=''){
       showModal(`<div class="dialog-head"><div class="dialog-title">编辑分组译文 · ${esc(lang.name)}</div><span class="badge tenant">检查类型：${esc(currentType.name)}</span><button class="close" data-close>${ico('x')}</button></div>
         <div class="dialog-body"><div class="info-box">源文案（${esc(currentType.sourceLanguage||'简体中文')}）<br><b>分组：</b>${esc(group.group)}</div>
         <div class="form-item full"><label>分组名称（${esc(lang.name)}）</label><input class="inp" id="groupTranslationName" value="${esc(current)}" placeholder="请输入${esc(lang.name)}分组名称"></div></div>
-        <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="saveGroupTranslation">保存译文</button></div>`,'small');
+        <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="saveGroupTranslation">保存译文</button></div>`,'small',()=>openLanguages(currentType.code));
       $('saveGroupTranslation').onclick=()=>{
         const value=$('groupTranslationName').value.trim();
         if(!value)return toast('请填写分组译文');
@@ -2186,7 +2196,7 @@ function openLanguages(typeCode=''){
         <div class="dialog-body"><div class="info-box">源文案（${esc(currentType.sourceLanguage||'简体中文')}）<br><b>分组：</b>${esc(row.g.group)}<br><b>检查项：</b>${esc(row.it.name)}<br><b>检查标准：</b>${esc(row.it.standard)}</div>
         <div class="form-grid" style="grid-template-columns:1fr"><div class="form-item"><label>检查项名称（${esc(lang.name)}）</label><input class="inp" id="itemTransName" value="${esc(current.item)}"></div>
         <div class="form-item"><label>检查标准（${esc(lang.name)}）</label><textarea class="inp" id="itemTransStandard">${esc(current.standard)}</textarea></div></div></div>
-        <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="saveItemTranslation">保存译文</button></div>`,'small');
+        <div class="dialog-foot"><button class="btn" data-close>取消</button><button class="btn primary" id="saveItemTranslation">保存译文</button></div>`,'small',()=>openLanguages(currentType.code));
       $('saveItemTranslation').onclick=()=>{
         currentType.itemTrans=currentType.itemTrans||{};
         currentType.itemTrans[lang.code]=currentType.itemTrans[lang.code]||{};
@@ -2281,8 +2291,16 @@ $('btnSystemCollapseAll').onclick=()=>{
   expandedSystemGroups.clear();
   renderSystemTemplates();
 };
-$('modalMask').onclick=e=>{if(e.target===$('modalMask'))closeModal()};
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+$('modalMask').onclick=e=>{
+  if(e.target!==$('modalMask'))return;
+  if(modalReturnAction)closeModalAndReturn();
+  else closeModal();
+};
+document.addEventListener('keydown',e=>{
+  if(e.key!=='Escape')return;
+  if(modalReturnAction)closeModalAndReturn();
+  else closeModal();
+});
 document.addEventListener('click',e=>{
   const d=e.target.closest('#downloadTemplate');
   if(d)toast('已生成 检查项统一导入模板_v1.xlsx');
