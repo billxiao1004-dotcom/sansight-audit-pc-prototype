@@ -306,6 +306,12 @@ tbody tr:hover{background:#fcfdff}
 .bar{flex:1;height:6px;border-radius:4px;background:#eef0f3;overflow:hidden}
 .bar i{display:block;height:100%;background:var(--ok)}
 .rtl{direction:rtl;text-align:right}
+.i18n-pair-table{min-width:980px;table-layout:fixed}
+.i18n-pair-table td{vertical-align:top;line-height:1.6}
+.i18n-pair-block{display:flex;flex-direction:column;gap:4px}
+.i18n-pair-block b{font-size:12.5px;color:var(--text)}
+.i18n-pair-block span{font-size:12.5px;color:var(--text2)}
+.i18n-pair-block .muted{font-size:11.5px;color:var(--text3)}
 .demo{font-size:11px;color:var(--text3);padding:2px 7px;border-radius:4px;background:#f0f1f3}
 
 @media (max-width: 1040px){
@@ -2338,29 +2344,34 @@ function openI18N(t, bu){
     const has = langs.includes(code);
     const pct = flat.length && has ? 100 : 0;
     return '<div style="display:flex;align-items:center;gap:10px;padding:6px 0;border-bottom:1px solid #f2f3f5">'
-      + '<span style="width:76px">' + name + '</span><span class="code" style="width:26px">' + code + '</span>'
+      + '<span style="width:96px">' + name + '</span>'
       + '<span class="bar" style="flex:1"><i style="width:' + pct + '%;background:' + (has ? 'var(--ok)' : '#e3e5e9') + '"></i></span>'
       + '<span class="tag ' + (has ? 'on' : 'warn') + '">' + (has ? '已翻译 ' + flat.length + ' 条' : '未翻译') + '</span></div>';
   }).join('');
 
   const buildTable = () => {
     const m = transMap(I18N_LANG);
-    const dir = RTL.includes(I18N_LANG) ? ' class="rtl"' : '';
-    return '<table><thead><tr><th style="width:82px">对象编码</th><th style="width:116px">分组</th><th style="width:132px">检查项</th><th>检查标准（' + (LANGS.find(l => l[0] === I18N_LANG) || [])[1] + '）</th></tr></thead><tbody>'
+    const dir = RTL.includes(I18N_LANG) ? ' rtl' : '';
+    const sourceLanguage = t.sourceLanguage || '简体中文';
+    const targetLanguage = (LANGS.find(l => l[0] === I18N_LANG) || [])[1];
+    return '<table class="i18n-pair-table"><thead><tr><th style="width:180px">检查内容</th><th>源文案（' + esc(sourceLanguage) + '）</th><th>译文（' + esc(targetLanguage) + '）</th><th style="width:72px">操作</th></tr></thead><tbody>'
       + (flat.length ? flat.map(({g, it}) => {
           const r = m[it.itCode];
-          return '<tr><td class="code">' + it.itCode + '</td>'
-            + '<td' + dir + '>' + (r ? esc(r.group) : '<span class="tag warn">未翻译</span>') + '</td>'
-            + '<td' + dir + '>' + (r ? esc(r.item) : '<span class="tag warn">未翻译</span>') + '</td>'
-            + '<td class="std" data-code="' + it.itCode + '"><span class="tx"' + dir + '>' + (r ? esc(r.standard) : '<span class="tag warn">未翻译</span>') + '</span>'
-            + '<span class="lk" data-i18n="' + it.itCode + '" style="margin-left:8px">编辑</span></td></tr>';
+          return '<tr>'
+            + '<td><div class="i18n-pair-block"><b>' + esc(it.name) + '</b><span>分组：' + esc(g.name) + '</span></div></td>'
+            + '<td><div class="i18n-pair-block"><span>检查项：' + esc(it.name) + '</span><span>检查标准：' + esc(it.standard) + '</span></div></td>'
+            + '<td><div class="i18n-pair-block' + dir + '">' + (r
+                ? '<b>检查项：' + esc(r.item || '未填写') + '</b><span>分组：' + esc(r.group || '未填写') + '</span><span>检查标准：' + esc(r.standard || '未填写') + '</span>'
+                : '<span class="tag warn">暂无译文</span>') + '</div></td>'
+            + '<td><span class="lk" data-i18n="' + it.itCode + '">编辑译文</span></td></tr>';
         }).join('') : '<tr><td colspan="4" class="mut" style="padding:16px">该检查类型下暂无检查项</td></tr>')
       + '</tbody></table>';
   };
 
   openDrawer('<div class="dhd"><h3>多语言译文</h3>'
-    + '<span class="tag info">' + t.ctCode + ' · ' + esc(t.name) + '</span>'
-    + '<span class="tag ' + (langs.length ? 'on' : 'warn') + '">' + langs.length + ' / 14 种语言已有译文</span>'
+    + '<span class="tag info">产品组：' + esc(t.deviceType) + '</span>'
+    + '<span class="tag info">检查类型：' + esc(t.name) + '</span>'
+    + '<span class="tag ' + (langs.length ? 'on' : 'warn') + '">已翻译 ' + langs.length + ' / 14 种语言</span>'
     + '<button class="x" data-close>' + icon('x') + '</button></div>'
     + '<div class="dbd">'
     + '<div class="tabs" id="i18nTabs">' + LANGS.map(([c, n]) =>
@@ -2368,12 +2379,12 @@ function openI18N(t, bu){
         + (langs.includes(c) ? '' : ' <span class="tag warn" style="margin-left:4px">缺</span>') + '</div>').join('') + '</div>'
     + '<div class="notice ' + (langs.includes(I18N_LANG) ? 'i' : 'w') + '" style="margin-bottom:12px">' + icon('warn')
     + '<span>' + (langs.includes(I18N_LANG)
-        ? '译文按 <b>编码</b> 精确挂载（CT / GP / IT / ST），可逐条编辑，保存即生效并记入操作日志。'
+        ? '按“源语言文案 → 目标语言译文”逐条对照，可编辑目标语言的分组、检查项和检查标准。'
         : '该语言<b>暂无译文</b>。译文不做自动回退，APP 端缺失时按未翻译处理，避免误展示中文原文。') + '</span></div>'
     + '<div class="notice w" style="margin-bottom:12px">'+icon('warn')
     + '<span>当前原型覆盖<b>手工编辑译文</b>；翻译模板导出/回传、源文案版本和翻译状态流转为生产实现要求，当前未在本页面演示。</span></div>'
     + '<div id="i18nBody">' + buildTable() + '</div>'
-    + '<div style="margin-top:20px"><div class="mut" style="font-size:12px;margin-bottom:8px">14 种语言覆盖率</div>' + covRow + '</div>'
+    + '<div style="margin-top:20px"><div class="mut" style="font-size:12px;margin-bottom:8px">14 种目标语言覆盖率</div>' + covRow + '</div>'
     + '</div>'
     + '<div class="dft"><button class="btn" data-close>关闭</button></div>', true);
 
@@ -2390,10 +2401,11 @@ function openI18N(t, bu){
       const langName = (LANGS.find(l => l[0] === I18N_LANG) || [])[1];
       const dir = RTL.includes(I18N_LANG) ? 'dir="rtl"' : '';
       openModal('<div class="dhd"><h3>编辑译文 · ' + langName + '</h3>'
-        + '<span class="tag info code">' + code + '</span><button class="x" data-close>' + icon('x') + '</button></div>'
+        + '<span class="tag info">检查类型：' + esc(t.name) + '</span><button class="x" data-close>' + icon('x') + '</button></div>'
         + '<div class="dbd">'
         + '<div class="notice i" style="margin-bottom:12px">' + icon('warn')
-        + '<span>原文：<b>' + esc(row.it.name) + '</b><br>' + esc(row.it.standard) + '</span></div>'
+        + '<span>源文案（' + esc(t.sourceLanguage || '简体中文') + '）<br><b>分组：</b>' + esc(row.g.name)
+        + '<br><b>检查项：</b>' + esc(row.it.name) + '<br><b>检查标准：</b>' + esc(row.it.standard) + '</span></div>'
         + '<div class="form" style="grid-template-columns:1fr">'
         + '<div class="fi"><label>分组名称（' + langName + '）</label><input class="inp" id="trG" ' + dir + ' value="' + esc(cur.group) + '"></div>'
         + '<div class="fi"><label>检查项名称（' + langName + '）</label><input class="inp" id="trI" ' + dir + ' value="' + esc(cur.item) + '"></div>'
