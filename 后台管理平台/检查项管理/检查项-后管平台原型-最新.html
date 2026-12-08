@@ -2742,8 +2742,8 @@ $('#btnPgLookup').onclick = () => goTab('pg');
 window.addEventListener('keydown', e => { if (e.key === 'Escape') closeAll(); });
 </script>
 <script>
-/* ================= 沙箱导入 ================= */
-let SIMP = {step:0,file:'',sheet:'',rows:[],validation:null,result:null,replace:true};
+/* ================= 检查项导入 ================= */
+let SIMP = {step:0,file:'',fileObj:null,sheet:'',rows:[],validation:null,result:null,replace:false};
 
 const SIMP_FIELDS = {
   bu: {label:'事业部', required:true, aliases:['事业部','所属事业部','业务单元']},
@@ -2895,7 +2895,7 @@ function simpValidate(parsed, replaceMode){
     } else {
       row.productNameCanonical = row.productName;
       row.buCanonical = row.bu;
-      if (row.productId) addWarn('产品组ID','当前沙箱未接入 D365 主数据，按新 ID 放行');
+      if (row.productId) addErr('产品组ID','产品组不存在或未同步 D365 主数据');
     }
     const tk = row.productId && row.typeName ? row.productId + '|' + row.typeName.trim().toLowerCase() : '';
     const gk = tk && row.groupName ? tk + '|' + row.groupName.trim().toLowerCase() : '';
@@ -3080,12 +3080,12 @@ function simpApplyImport(){
   syncUnconfiguredTypes();
   const firstBu = rows[0].buCanonical;
   refreshBuFilterOptions(firstBu); F.dev=''; $('#fDev').value=''; refreshDev();
-  addLog('导入','检查项',rows[0].itCode || '—',SIMP.file,[{k:'导入结果',o:'',n:`新增类型 ${created.types} / 分组 ${created.groups} / 检查项 ${created.items}`}], '沙箱导入');
+  addLog('导入','检查项',rows[0].itCode || '—',SIMP.file,[{k:'导入结果',o:'',n:`新增类型 ${created.types} / 分组 ${created.groups} / 检查项 ${created.items}`}], '数据导入');
   closeAll();
   goTab('data');
   render();
   renderLogs();
-  toast(`沙箱导入完成：新增类型 ${created.types} 个、分组 ${created.groups} 个、检查项 ${created.items} 条`);
+  toast(`导入完成：新增类型 ${created.types} 个、分组 ${created.groups} 个、检查项 ${created.items} 条`);
 }
 function simpSummaryCards(v){
   return '<div class="sumgrid">'
@@ -3096,7 +3096,7 @@ function simpSummaryCards(v){
     + '</div>';
 }
 function openSandboxImport(){
-  SIMP={step:0,file:'',sheet:'',rows:[],validation:null,result:null,replace:true};
+  SIMP={step:0,file:'',fileObj:null,sheet:'',rows:[],validation:null,result:null,replace:false};
   openModal(buildSandboxImport(),true);
   bindSandboxImport();
 }
@@ -3107,14 +3107,13 @@ function buildSandboxImport(){
   let body='',foot='';
   if(step===0){
     body='<div class="dbd">'
-      +'<div class="notice i">'+icon('warn')+'<span>先下载标准模板，按模板字段填写检查数据。校验通过后只写入当前沙箱，不写数据库。</span></div>'
+      +'<div class="notice i">'+icon('warn')+'<span>先下载标准模板，按模板字段填写检查数据。校验阶段任意一条数据有错误，整批阻断，不写入任何数据。</span></div>'
       +'<div class="card" style="margin-top:14px;padding:18px"><div style="font-size:16px;font-weight:600;margin-bottom:6px">各事业部内置检查项导入模板 V1</div>'
       +'<div class="mut" style="line-height:1.7">模板包含填写说明、检查项数据和参考项。源语言按检查类型填写，同一检查类型多行必须一致。</div>'
       +'<div style="margin-top:14px"><button class="btn pri" id="iwTemplate">'+icon('down')+'下载模板</button></div></div></div>';
     foot='<div class="dft"><button class="btn" data-close>取消</button><button class="btn pri" id="iwNext">下一步</button></div>';
   }else if(step===1){
-    body='<div class="dbd"><div class="fi" style="margin-bottom:14px"><label>沙箱导入方式</label><select class="inp" id="iwSandboxMode"><option value="replace"'+(SIMP.replace?' selected':'')+'>清空当前沙箱后导入</option><option value="merge"'+(!SIMP.replace?' selected':'')+'>保留当前数据并追加</option></select><span class="hint">批量测试完整数据时建议先清空沙箱。</span></div>'
-      +'<div class="drop" id="iwDrop"><div style="font-size:14px;color:var(--text2);margin-bottom:6px">拖拽 Excel 文件到此处，或点击选择文件</div><div class="mut" style="font-size:12px">支持 .xlsx / .xls，单文件 ≤10MB，最多 5000 条有效记录</div><input id="iwFile" type="file" accept=".xlsx,.xls" style="display:none"><div style="margin-top:14px"><button class="btn pri" id="iwPick">选择文件</button></div></div>'
+    body='<div class="dbd"><div class="drop" id="iwDrop"><div style="font-size:14px;color:var(--text2);margin-bottom:6px">拖拽 Excel 文件到此处，或点击选择文件</div><div class="mut" style="font-size:12px">支持 .xlsx / .xls，单文件 ≤10MB，最多 5000 条有效记录</div><input id="iwFile" type="file" accept=".xlsx,.xls" style="display:none"><div style="margin-top:14px"><button class="btn pri" id="iwPick">选择文件</button></div></div>'
       +(SIMP.file?'<div class="upfile" style="margin-top:12px">'+icon('file')+'<div><div>'+esc(SIMP.file)+'</div><div class="mut" style="font-size:12px">文件已选择，点击“开始校验”读取内容。</div></div><span class="sp" style="flex:1"></span><span class="tag on">待校验</span></div>':'')+'</div>';
     foot='<div class="dft"><button class="btn" data-close>取消</button><button class="btn" id="iwPrev">上一步</button><button class="btn pri" id="iwNext"'+(SIMP.file?'':' disabled')+'>开始校验</button></div>';
   }else if(step===2){
@@ -3131,8 +3130,8 @@ function buildSandboxImport(){
     foot='<div class="dft"><button class="btn" data-close>取消</button><button class="btn" id="iwPrev">重新上传</button><button class="btn pri" id="iwNext"'+(v.errors.length?' disabled':'')+'>进入确认</button></div>';
   }else{
     const v=SIMP.validation;
-    body='<div class="dbd"><div class="notice i">'+icon('ok')+'<span>'+(SIMP.replace?'将先清空当前沙箱数据，再导入附件。':'将保留当前沙箱数据，仅追加新数据。')+' 系统会按表格顺序生成排序并自动生成内部编码。</span></div>'+simpSummaryCards(v)
-      +'<div class="notice w">'+icon('warn')+'<span>确认后整批写入；当前沙箱数据只用于验证交互，刷新页面会恢复。</span></div></div>';
+    body='<div class="dbd"><div class="notice i">'+icon('ok')+'<span>本次导入按增量更新处理。系统会按表格顺序生成排序并自动生成内部编码。</span></div>'+simpSummaryCards(v)
+      +'<div class="notice w">'+icon('warn')+'<span>确认后整批写入；任意一条数据校验失败时整批回滚，不产生部分写入。</span></div></div>';
     foot='<div class="dft"><button class="btn" data-close>取消</button><button class="btn" id="iwPrev">上一步</button><button class="btn pri" id="iwNext">确认导入</button></div>';
   }
   return '<div class="dhd"><h3>导入检查项</h3><span class="tag info">'+steps[step]+'</span><button class="x" data-close>'+icon('x')+'</button></div>'+head+body+foot;
@@ -3141,7 +3140,6 @@ function bindSandboxImport(){
   const m=$('#modal');
   m.querySelectorAll('[data-close]').forEach(el=>el.onclick=closeAll);
   if($('#iwTemplate')) $('#iwTemplate').onclick=simpDownloadTemplate;
-  if($('#iwSandboxMode')) $('#iwSandboxMode').onchange=e=>{ SIMP.replace=e.target.value==='replace'; };
   if($('#iwPick')) $('#iwPick').onclick=()=>$('#iwFile').click();
   if($('#iwDrop')) $('#iwDrop').onclick=e=>{ if(e.target.id!=='iwPick') $('#iwFile').click(); };
   if($('#iwFile')) $('#iwFile').onchange=e=>simpHandleFile(e.target.files[0]);
