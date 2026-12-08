@@ -312,6 +312,9 @@ tbody tr:hover{background:#fcfdff}
 .i18n-pair-block b{font-size:12.5px;color:var(--text)}
 .i18n-pair-block span{font-size:12.5px;color:var(--text2)}
 .i18n-pair-block .muted{font-size:11.5px;color:var(--text3)}
+.i18n-type-pair{display:grid;grid-template-columns:1fr 1fr auto;gap:14px;align-items:center;padding:13px 15px;margin-bottom:14px;border:1px solid #dce5f6;border-radius:8px;background:#f7faff}
+.i18n-type-pair .i18n-pair-block b{font-size:14px}
+.i18n-type-pair .pair-label{font-size:11.5px;color:var(--text3)}
 .demo{font-size:11px;color:var(--text3);padding:2px 7px;border-radius:4px;background:#f0f1f3}
 
 @media (max-width: 1040px){
@@ -2332,7 +2335,14 @@ let I18N_LANG = 'en';
 function openI18N(t, bu){
   const flat = [];
   for (const g of t.groups) for (const it of g.items) flat.push({g, it});
-  const langs = t.languages.length ? t.languages : [];
+  const langs = LANGS.map(([code]) => code).filter(code => {
+    if (!String((t.typeTrans && t.typeTrans[code]) || '').trim()) return false;
+    const translated = (t.trans && t.trans[code]) || [];
+    return flat.every((_, index) => {
+      const row = translated[index];
+      return row && String(row.group || '').trim() && String(row.item || '').trim() && String(row.standard || '').trim();
+    });
+  });
   if (!langs.includes(I18N_LANG)) I18N_LANG = langs[0] || 'en';
   const transMap = (lang) => {
     const arr = (t.trans && t.trans[lang]) || [];
@@ -2348,6 +2358,15 @@ function openI18N(t, bu){
       + '<span class="bar" style="flex:1"><i style="width:' + pct + '%;background:' + (has ? 'var(--ok)' : '#e3e5e9') + '"></i></span>'
       + '<span class="tag ' + (has ? 'on' : 'warn') + '">' + (has ? '已翻译 ' + flat.length + ' 条' : '未翻译') + '</span></div>';
   }).join('');
+
+  const buildTypePair = () => {
+    const targetLanguage = (LANGS.find(l => l[0] === I18N_LANG) || [])[1];
+    const targetName = (t.typeTrans && t.typeTrans[I18N_LANG]) || '';
+    const dir = RTL.includes(I18N_LANG) ? ' rtl' : '';
+    return '<div class="i18n-pair-block"><span class="pair-label">检查类型 · 源文案（' + esc(t.sourceLanguage || '简体中文') + '）</span><b>' + esc(t.name) + '</b></div>'
+      + '<div class="i18n-pair-block' + dir + '"><span class="pair-label">检查类型 · 译文（' + esc(targetLanguage) + '）</span><b>' + (targetName ? esc(targetName) : '暂无译文') + '</b></div>'
+      + '<span class="lk" data-type-i18n>编辑检查类型译文</span>';
+  };
 
   const buildTable = () => {
     const m = transMap(I18N_LANG);
@@ -2383,6 +2402,7 @@ function openI18N(t, bu){
         : '该语言<b>暂无译文</b>。译文不做自动回退，APP 端缺失时按未翻译处理，避免误展示中文原文。') + '</span></div>'
     + '<div class="notice w" style="margin-bottom:12px">'+icon('warn')
     + '<span>当前原型覆盖<b>手工编辑译文</b>；翻译模板导出/回传、源文案版本和翻译状态流转为生产实现要求，当前未在本页面演示。</span></div>'
+    + '<div class="i18n-type-pair" id="i18nTypePair">' + buildTypePair() + '</div>'
     + '<div id="i18nBody">' + buildTable() + '</div>'
     + '<div style="margin-top:20px"><div class="mut" style="font-size:12px;margin-bottom:8px">14 种目标语言覆盖率</div>' + covRow + '</div>'
     + '</div>'
@@ -2390,10 +2410,33 @@ function openI18N(t, bu){
 
   const refresh = () => {
     $('#i18nTabs').querySelectorAll('.tab').forEach(el => el.classList.toggle('on', el.dataset.lang === I18N_LANG));
+    $('#i18nTypePair').innerHTML = buildTypePair();
     $('#i18nBody').innerHTML = buildTable();
     bindI18N();
   };
   const bindI18N = () => {
+    $('#i18nTypePair').querySelector('[data-type-i18n]').onclick = () => {
+      const langName = (LANGS.find(l => l[0] === I18N_LANG) || [])[1];
+      const currentName = (t.typeTrans && t.typeTrans[I18N_LANG]) || '';
+      const dir = RTL.includes(I18N_LANG) ? 'dir="rtl"' : '';
+      openModal('<div class="dhd"><h3>编辑检查类型译文 · ' + langName + '</h3>'
+        + '<span class="tag info">检查类型：' + esc(t.name) + '</span><button class="x" data-close>' + icon('x') + '</button></div>'
+        + '<div class="dbd"><div class="notice i" style="margin-bottom:12px">' + icon('warn')
+        + '<span>源文案（' + esc(t.sourceLanguage || '简体中文') + '）：<b>' + esc(t.name) + '</b></span></div>'
+        + '<div class="form" style="grid-template-columns:1fr"><div class="fi"><label>检查类型名称（' + langName + '）</label>'
+        + '<input class="inp" id="trTypeName" ' + dir + ' value="' + esc(currentName) + '" placeholder="请输入 ' + langName + ' 检查类型名称"></div></div></div>'
+        + '<div class="dft"><button class="btn" data-close>取消</button><button class="btn pri" id="trTypeSave">保存译文</button></div>');
+      $('#trTypeSave').onclick = () => {
+        const value = $('#trTypeName').value.trim();
+        if (!value) return toast('请填写检查类型译文');
+        if (!t.typeTrans) t.typeTrans = {};
+        t.typeTrans[I18N_LANG] = value;
+        if (!t.languages.includes(I18N_LANG)) t.languages.push(I18N_LANG);
+        addLog('译文编辑','检查类型',t.ctCode,t.name,[{k:langName + ' 检查类型名称',o:currentName,n:value}]);
+        toast('检查类型译文已保存（' + langName + '）');
+        closeAll(); openI18N(t, bu);
+      };
+    };
     $('#i18nBody').querySelectorAll('[data-i18n]').forEach(el => el.onclick = () => {
       const code = el.dataset.i18n, row = flat.find(f => f.it.itCode === code);
       const m = transMap(I18N_LANG);
