@@ -2958,9 +2958,18 @@ async function simpHandleFile(file){
   if (!file) return;
   if (!/\.(xlsx|xls)$/i.test(file.name)) return toast('请选择 .xlsx 或 .xls 文件');
   if (file.size > 10*1024*1024) return toast('文件不能超过 10MB');
+  SIMP.fileObj = file;
+  SIMP.file = file.name;
+  SIMP.sheet = '';
+  SIMP.rows = [];
+  SIMP.validation = null;
+  refreshSandboxImport();
+}
+async function simpValidateSelectedFile(){
+  if (!SIMP.fileObj) return toast('请先选择 Excel 文件');
+  const file = SIMP.fileObj;
   try{
     const parsed = await simpParseWorkbook(file);
-    SIMP.file = file.name;
     SIMP.sheet = parsed.sheet;
     SIMP.rows = parsed.aoa;
     SIMP.validation = simpValidate(parsed,SIMP.replace);
@@ -2975,11 +2984,22 @@ async function simpHandleFile(file){
 function simpDownloadTemplate(){
   if (typeof XLSX === 'undefined') return toast('Excel 解析组件未加载，请联网刷新后重试');
   const headers = ['事业部*','产品组名称*','产品组ID*','源语言*','检查类型名称*','检查类型启用状态*','检查类型编码','分组名称*','分组编码','检查项名称*','检查项编码','检查标准*','检查标准编码','是否必须附件*','操作类型'];
-  const sample = ['重企事业部','塔机','42','简体中文','上车随检','启用','','变幅机构','','变幅钢丝绳','','表面有润滑油、无锈蚀；无散股，无断丝断股；是否张紧；无乱绳、跳槽、与结构件干涉现象；钢丝绳固定可靠','','是','新增'];
-  const data = [headers,sample];
-  data[1][16] = '示例行：请按实际数据替换或删除后再导入';
-  const ws = XLSX.utils.aoa_to_sheet(data);
+  const ws = XLSX.utils.aoa_to_sheet([headers]);
   ws['!cols'] = headers.map(h => ({wch: Math.max(12, Math.min(30, String(h).length * 2 + 6))}));
+  const helpRows = [
+    ['各事业部内置检查项导入模板'],
+    [],
+    ['模板版本','V1.0'],
+    ['适用系统','SanVIST 后管平台'],
+    ['数据范围','系统内置公共数据'],
+    ['填写方式','在“检查项数据”Sheet 中一行填写一个检查项，检查类型、分组和检查项通过业务字段自动建立父子关系。'],
+    ['源语言','按检查类型实际语言填写；同一检查类型多行必须一致。'],
+    ['编码规则','CT / GP / IT / ST 编码可留空，由系统自动生成；更新回灌时填写原编码。'],
+    ['示例说明','可参考下一行示例，不要将示例作为业务数据提交。'],
+    ['示例行','重企事业部','塔机','42','简体中文','上车随检','启用','','变幅机构','','变幅钢丝绳','','表面有润滑油、无锈蚀；无散股，无断丝断股；是否张紧；无乱绳、跳槽、与结构件干涉现象；钢丝绳固定可靠','','是','新增']
+  ];
+  const wsHelp = XLSX.utils.aoa_to_sheet(helpRows);
+  wsHelp['!cols'] = [{wch:16},{wch:18},{wch:16},{wch:12},{wch:14},{wch:18},{wch:12},{wch:16},{wch:18},{wch:16},{wch:20},{wch:16},{wch:42},{wch:16},{wch:14},{wch:12}];
   const refRows = [['源语言全称（填写值）','中文名称','系统代码','适用范围'],
     ...SIMP_LANGUAGE_NAMES,
     [],
@@ -2996,6 +3016,7 @@ function simpDownloadTemplate(){
   const wsRef = XLSX.utils.aoa_to_sheet(refRows);
   wsRef['!cols'] = [{wch:28},{wch:24},{wch:16},{wch:14}];
   const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,wsHelp,'填写说明');
   XLSX.utils.book_append_sheet(wb,ws,'检查项数据');
   XLSX.utils.book_append_sheet(wb,wsRef,'参考项');
   XLSX.writeFile(wb,'SanVIST各事业部内置检查项导入模板_V1.xlsx');
@@ -3029,7 +3050,6 @@ function simpApplyImport(){
     }
     let type = row.ctCode ? bu.types.find(t => t.ctCode === row.ctCode) : bu.types.find(t =>
       String(t.deviceGroup) === String(row.productId) && t.name.trim().toLowerCase() === row.typeName.trim().toLowerCase());
-    if (type && (type.sourceLanguage || '简体中文') !== row.sourceLanguage) addErr('源语言','与已有检查类型的源语言不一致');
     if (!type){
       type = {ctCode:nextCode('CT'),name:row.typeName,deviceType:row.productNameCanonical,deviceGroup:String(row.productId),
         sourceLanguage:row.sourceLanguage || '简体中文',sort:bu.types.length+1,scope:'SYSTEM',tenantId:null,companyId:null,
@@ -3061,9 +3081,11 @@ function simpApplyImport(){
   const firstBu = rows[0].buCanonical;
   refreshBuFilterOptions(firstBu); F.dev=''; $('#fDev').value=''; refreshDev();
   addLog('导入','检查项',rows[0].itCode || '—',SIMP.file,[{k:'导入结果',o:'',n:`新增类型 ${created.types} / 分组 ${created.groups} / 检查项 ${created.items}`}], '沙箱导入');
-  SIMP.result = {...created,rows:rows.length};
-  SIMP.step = 4;
-  render(); renderLogs(); refreshSandboxImport();
+  closeAll();
+  goTab('data');
+  render();
+  renderLogs();
+  toast(`沙箱导入完成：新增类型 ${created.types} 个、分组 ${created.groups} 个、检查项 ${created.items} 条`);
 }
 function simpSummaryCards(v){
   return '<div class="sumgrid">'
@@ -3080,19 +3102,21 @@ function openSandboxImport(){
 }
 function buildSandboxImport(){
   const step=SIMP.step;
-  const steps=['查看规则','上传文件','校验预览','确认导入','结果'];
+  const steps=['下载模板','导入数据','校验数据','确认导入'];
   const head='<div class="steps">'+steps.map((s,i)=>'<div class="step '+(i===step?'on':(i<step?'done':''))+'"><b>'+(i<step?'✓':i+1)+'</b>'+s+'</div>').join('')+'</div>';
   let body='',foot='';
   if(step===0){
-    body='<div class="dbd"><div class="notice i">'+icon('warn')+'<span>这是可实际读取 Excel 的沙箱导入。校验通过后只写入当前页面内存，不写数据库；刷新页面即可恢复初始数据。</span></div>'
-      +'<table style="margin-top:14px"><thead><tr><th>字段</th><th>是否必填</th><th>说明</th></tr></thead><tbody>'
-      + Object.values(SIMP_FIELDS).map(d=>'<tr><td>'+esc(d.label)+'</td><td>'+(d.required?'<span class="tag danger">必填</span>':'<span class="tag">更新时填写</span>')+'</td><td>'+(d.required?'业务必填':'可在新增时留空')+'</td></tr>').join('')
-      +'</tbody></table><div style="margin-top:14px"><button class="btn" id="iwTemplate">'+icon('down')+'下载沙箱模板</button></div></div>';
+    body='<div class="dbd">'
+      +'<div class="notice i">'+icon('warn')+'<span>先下载标准模板，按模板字段填写检查数据。校验通过后只写入当前沙箱，不写数据库。</span></div>'
+      +'<div class="card" style="margin-top:14px;padding:18px"><div style="font-size:16px;font-weight:600;margin-bottom:6px">各事业部内置检查项导入模板 V1</div>'
+      +'<div class="mut" style="line-height:1.7">模板包含填写说明、检查项数据和参考项。源语言按检查类型填写，同一检查类型多行必须一致。</div>'
+      +'<div style="margin-top:14px"><button class="btn pri" id="iwTemplate">'+icon('down')+'下载模板</button></div></div></div>';
     foot='<div class="dft"><button class="btn" data-close>取消</button><button class="btn pri" id="iwNext">下一步</button></div>';
   }else if(step===1){
-    body='<div class="dbd"><div class="fi" style="margin-bottom:14px"><label>沙箱导入方式</label><select class="inp" id="iwSandboxMode"><option value="replace"'+(SIMP.replace?' selected':'')+'>清空当前沙箱后导入（完整数据测试）</option><option value="merge"'+(!SIMP.replace?' selected':'')+'>保留当前数据并追加导入</option></select><span class="hint">正式测试完整附件时建议选择“清空当前沙箱后导入”。</span></div><div class="drop" id="iwDrop"><div style="font-size:14px;color:var(--text2);margin-bottom:6px">拖拽 .xlsx 文件到此处，或点击选择文件</div><div class="mut" style="font-size:12px">读取单 Sheet 平表，单文件 ≤10MB；导入顺序按表格行顺序</div><input id="iwFile" type="file" accept=".xlsx,.xls" style="display:none"><div style="margin-top:14px"><button class="btn pri" id="iwPick">选择文件</button></div></div>'
-      +(SIMP.file?'<div class="upfile" style="margin-top:12px">'+icon('file')+'<div><div>'+esc(SIMP.file)+'</div><div class="mut" style="font-size:12px">Sheet：'+esc(SIMP.sheet||'-')+'</div></div></div>':'')+'</div>';
-    foot='<div class="dft"><button class="btn" data-close>取消</button><button class="btn" id="iwPrev">上一步</button></div>';
+    body='<div class="dbd"><div class="fi" style="margin-bottom:14px"><label>沙箱导入方式</label><select class="inp" id="iwSandboxMode"><option value="replace"'+(SIMP.replace?' selected':'')+'>清空当前沙箱后导入</option><option value="merge"'+(!SIMP.replace?' selected':'')+'>保留当前数据并追加</option></select><span class="hint">批量测试完整数据时建议先清空沙箱。</span></div>'
+      +'<div class="drop" id="iwDrop"><div style="font-size:14px;color:var(--text2);margin-bottom:6px">拖拽 Excel 文件到此处，或点击选择文件</div><div class="mut" style="font-size:12px">支持 .xlsx / .xls，单文件 ≤10MB，最多 5000 条有效记录</div><input id="iwFile" type="file" accept=".xlsx,.xls" style="display:none"><div style="margin-top:14px"><button class="btn pri" id="iwPick">选择文件</button></div></div>'
+      +(SIMP.file?'<div class="upfile" style="margin-top:12px">'+icon('file')+'<div><div>'+esc(SIMP.file)+'</div><div class="mut" style="font-size:12px">文件已选择，点击“开始校验”读取内容。</div></div><span class="sp" style="flex:1"></span><span class="tag on">待校验</span></div>':'')+'</div>';
+    foot='<div class="dft"><button class="btn" data-close>取消</button><button class="btn" id="iwPrev">上一步</button><button class="btn pri" id="iwNext"'+(SIMP.file?'':' disabled')+'>开始校验</button></div>';
   }else if(step===2){
     const v=SIMP.validation||{summary:{typesNew:0,typesExisting:0,groupsNew:0,groupsExisting:0,itemNew:0,itemUpdate:0,total:0},errors:[],warnings:[],missingHeaders:[]};
     const issues=[...v.errors,...v.warnings];
@@ -3104,19 +3128,14 @@ function buildSandboxImport(){
         +'</tbody></table></div><div style="margin-top:10px"><button class="btn" id="iwDownloadErrors">'+icon('down')+'下载问题明细</button></div>'
         :'<div class="empty" style="padding:36px 10px"><div class="big">没有发现字段或关系问题</div></div>')
       +'</div>';
-    foot='<div class="dft"><button class="btn" data-close>取消</button><button class="btn" id="iwPrev">重新上传</button><button class="btn pri" id="iwNext"'+(v.errors.length?' disabled':'')+'>确认数据</button></div>';
-  }else if(step===3){
-    const v=SIMP.validation;
-    body='<div class="dbd"><div class="notice i">'+icon('ok')+'<span>'+(SIMP.replace?'将先清空当前沙箱数据，再导入附件。':'将保留当前沙箱数据，仅追加新数据。')+' 系统会按表格顺序生成三层排序并自动生成 CT / GP / IT / ST 编码。</span></div>'+simpSummaryCards(v)
-      +'<div class="notice w">'+icon('warn')+'<span>确认后整批写入；当前沙箱数据只用于验证交互，刷新页面会恢复。</span></div></div>';
-    foot='<div class="dft"><button class="btn" data-close>取消</button><button class="btn" id="iwPrev">上一步</button><button class="btn pri" id="iwNext">执行导入</button></div>';
+    foot='<div class="dft"><button class="btn" data-close>取消</button><button class="btn" id="iwPrev">重新上传</button><button class="btn pri" id="iwNext"'+(v.errors.length?' disabled':'')+'>进入确认</button></div>';
   }else{
-    const r=SIMP.result||{types:0,groups:0,items:0,rows:0};
-    body='<div class="dbd"><div class="notice i">'+icon('ok')+'<span>沙箱导入完成：新增检查类型 '+r.types+' 个、分组 '+r.groups+' 个、检查项 '+r.items+' 条。</span></div>'
-      +'<div class="sumgrid"><div><div class="n" style="color:var(--ok)">'+r.types+'</div><div class="l">新增类型</div></div><div><div class="n" style="color:var(--ok)">'+r.groups+'</div><div class="l">新增分组</div></div><div><div class="n" style="color:var(--ok)">'+r.items+'</div><div class="l">新增检查项</div></div><div><div class="n">'+r.rows+'</div><div class="l">有效数据行</div></div></div></div>';
-    foot='<div class="dft"><button class="btn pri" id="iwGoto">查看导入结果</button></div>';
+    const v=SIMP.validation;
+    body='<div class="dbd"><div class="notice i">'+icon('ok')+'<span>'+(SIMP.replace?'将先清空当前沙箱数据，再导入附件。':'将保留当前沙箱数据，仅追加新数据。')+' 系统会按表格顺序生成排序并自动生成内部编码。</span></div>'+simpSummaryCards(v)
+      +'<div class="notice w">'+icon('warn')+'<span>确认后整批写入；当前沙箱数据只用于验证交互，刷新页面会恢复。</span></div></div>';
+    foot='<div class="dft"><button class="btn" data-close>取消</button><button class="btn" id="iwPrev">上一步</button><button class="btn pri" id="iwNext">确认导入</button></div>';
   }
-  return '<div class="dhd"><h3>沙箱导入检查项</h3><span class="tag info">'+steps[step]+'</span><button class="x" data-close>'+icon('x')+'</button></div>'+head+body+foot;
+  return '<div class="dhd"><h3>导入检查项</h3><span class="tag info">'+steps[step]+'</span><button class="x" data-close>'+icon('x')+'</button></div>'+head+body+foot;
 }
 function bindSandboxImport(){
   const m=$('#modal');
@@ -3128,12 +3147,12 @@ function bindSandboxImport(){
   if($('#iwFile')) $('#iwFile').onchange=e=>simpHandleFile(e.target.files[0]);
   if($('#iwDownloadErrors')) $('#iwDownloadErrors').onclick=simpDownloadErrors;
   if($('#iwPrev')) $('#iwPrev').onclick=()=>{ SIMP.step=Math.max(0,SIMP.step-1); refreshSandboxImport(); };
-  if($('#iwNext')) $('#iwNext').onclick=()=>{
+  if($('#iwNext')) $('#iwNext').onclick=async()=>{
+    if(SIMP.step===1){ await simpValidateSelectedFile(); return; }
     if(SIMP.step===2 && SIMP.validation?.errors.length) return;
     if(SIMP.step===3){ simpApplyImport(); return; }
-    SIMP.step=Math.min(4,SIMP.step+1); refreshSandboxImport();
+    SIMP.step=Math.min(3,SIMP.step+1); refreshSandboxImport();
   };
-  if($('#iwGoto')) $('#iwGoto').onclick=()=>{ closeAll(); goTab('data'); render(); };
 }
 function refreshSandboxImport(){
   $('#modal').innerHTML=buildSandboxImport();
