@@ -2851,7 +2851,8 @@ const SIMP_FIELDS = {
   groupStatus: {label:'分组启用状态', required:false, aliases:['分组启用状态','分组状态']},
   itCode: {label:'检查项编码', required:false, aliases:['检查项编码','IT编码']},
   stCode: {label:'检查标准编码', required:false, aliases:['检查标准编码','ST编码']},
-  itemStatus: {label:'检查项启用状态', required:false, aliases:['检查项启用状态','检查项状态']}
+  itemStatus: {label:'检查项启用状态', required:false, aliases:['检查项启用状态','检查项状态']},
+  operationType: {label:'操作类型', required:true, aliases:['操作类型','操作','insert/update','action']}
 };
 const SIMP_LANGUAGE_NAMES = [
   ['简体中文','简体中文','zh_CN','源语言/目标语言'],
@@ -2985,6 +2986,10 @@ function simpValidate(parsed, replaceMode){
     else addErr('检查类型启用状态','仅支持“启用/禁用”或“1/0”');
     row.groupEnabled = normalizeOptionalStatus(row.groupStatus,'分组启用状态');
     row.itemEnabled = normalizeOptionalStatus(row.itemStatus,'检查项启用状态');
+    const operationValue = String(row.operationType || '').trim();
+    if (['新增','insert'].includes(operationValue.toLowerCase())) row.operationType = '新增';
+    else if (['更新','update'].includes(operationValue.toLowerCase())) row.operationType = '更新';
+    else addErr('操作类型','仅支持“新增/INSERT”或“更新/UPDATE”');
     const pg = masters.byId.get(row.productId);
     if (pg){
       if (row.productName && row.productName !== pg.name) addWarn('产品组名称','与产品组 ID 对应名称不一致，导入后按同步名称覆盖');
@@ -3031,8 +3036,11 @@ function simpValidate(parsed, replaceMode){
     }
     if (row.itCode){
       const hit = masters.byItemCode.get(row.itCode);
-      if (!hit) addErr('检查项编码','编码不存在');
-      else if (ik && hit.ik !== ik) addErr('检查项编码','编码对应的检查项与当前行不一致');
+      if (hit && row.operationType === '新增') addErr('操作类型','新增操作不能填写已存在的检查项编码');
+      else if (hit && ik && hit.ik !== ik) addErr('检查项编码','编码对应的检查项与当前行不一致');
+      else if (!hit && row.operationType === '更新') addErr('检查项编码','更新操作填写的检查项编码不存在');
+    } else if (row.operationType === '更新'){
+      addErr('检查项编码','更新操作必须填写检查项编码');
     } else if (!replaceMode && ik && masters.itemKeys.has(ik)){
       addErr('检查项名称','检查项已存在，更新请导出带编码文件后回传');
     }
@@ -3047,7 +3055,7 @@ function simpValidate(parsed, replaceMode){
     if (r.groupKey){
       if (!replaceMode && masters.groupKeys.has(r.groupKey)) groupExisting.add(r.groupKey); else groupNew.add(r.groupKey);
     }
-    if (!replaceMode && (r.itCode || masters.itemKeys.has(r.itemKey))) itemUpdate++; else itemNew++;
+    if (r.operationType === '更新') itemUpdate++; else itemNew++;
   }
   return {
     rows,validRows,errors,warnings,missingHeaders:parsed.missing || [],
@@ -3083,7 +3091,7 @@ async function simpValidateSelectedFile(){
 }
 function simpDownloadTemplate(){
   if (typeof XLSX === 'undefined') return toast('Excel 解析组件未加载，请联网刷新后重试');
-  const headers = ['事业部*','产品组名称*','产品组ID*','源语言*','检查类型名称*','检查类型编码','检查类型启用状态*','分组名称*','分组编码','分组启用状态','检查项名称*','检查项编码','检查项启用状态','检查标准*','检查标准编码','是否必须附件*'];
+  const headers = ['事业部*','产品组名称*','产品组ID*','源语言*','检查类型名称*','检查类型编码','检查类型启用状态*','分组名称*','分组编码','分组启用状态','检查项名称*','检查项编码','检查项启用状态','检查标准*','检查标准编码','是否必须附件*','操作类型*'];
   const ws = XLSX.utils.aoa_to_sheet([headers]);
   ws['!cols'] = headers.map(h => ({wch: Math.max(12, Math.min(30, String(h).length * 2 + 6))}));
   const helpRows = [
@@ -3096,10 +3104,10 @@ function simpDownloadTemplate(){
     ['源语言','按检查类型实际语言填写；同一检查类型多行必须一致。'],
     ['编码规则','CT / GP / IT / ST 编码可留空，由系统自动生成；更新回灌时填写原编码。'],
     ['示例说明','可参考下一行示例，不要将示例作为业务数据提交。'],
-    ['示例行','重企事业部','塔机','42','简体中文','上车随检','','启用','变幅机构','','启用','变幅钢丝绳','','启用','表面有润滑油、无锈蚀；无散股，无断丝断股；是否张紧；无乱绳、跳槽、与结构件干涉现象；钢丝绳固定可靠','','是']
+    ['示例行','重企事业部','塔机','42','简体中文','上车随检','','启用','变幅机构','','启用','变幅钢丝绳','','启用','表面有润滑油、无锈蚀；无散股，无断丝断股；是否张紧；无乱绳、跳槽、与结构件干涉现象；钢丝绳固定可靠','','是','新增']
   ];
   const wsHelp = XLSX.utils.aoa_to_sheet(helpRows);
-  wsHelp['!cols'] = [{wch:16},{wch:18},{wch:16},{wch:12},{wch:14},{wch:18},{wch:12},{wch:16},{wch:18},{wch:16},{wch:20},{wch:16},{wch:42},{wch:16},{wch:14},{wch:12}];
+  wsHelp['!cols'] = [{wch:16},{wch:18},{wch:16},{wch:12},{wch:14},{wch:18},{wch:12},{wch:16},{wch:18},{wch:16},{wch:20},{wch:16},{wch:42},{wch:16},{wch:14},{wch:12},{wch:16}];
   const refRows = [['源语言全称（填写值）','中文名称','系统代码','适用范围'],
     ...SIMP_LANGUAGE_NAMES,
     [],
@@ -3112,7 +3120,8 @@ function simpDownloadTemplate(){
     ['检查类型启用状态','启用 / 禁用 / 1 / 0','',''],
     ['分组启用状态','启用 / 禁用 / 1 / 0','',''],
     ['检查项启用状态','启用 / 禁用 / 1 / 0','',''],
-    ['是否必须附件','是 / 否 / 1 / 0','','']
+    ['是否必须附件','是 / 否 / 1 / 0','',''],
+    ['操作类型','新增（INSERT） / 更新（UPDATE）','','']
   ];
   const wsRef = XLSX.utils.aoa_to_sheet(refRows);
   wsRef['!cols'] = [{wch:28},{wch:24},{wch:16},{wch:14}];
