@@ -2679,21 +2679,24 @@ function refresh(){ $('#modal').innerHTML = buildImport(); bindImport(); }
 /* ---- 导出 ---- */
 function doExport(){
   if (typeof XLSX === 'undefined') return toast('Excel 导出组件未加载，请刷新页面后重试');
-  const rows = [['事业部','产品组名称','产品组ID','源语言','检查类型名称','检查类型启用状态','检查类型编码','分组名称','分组编码','检查项名称','检查项编码','检查标准','检查标准编码','是否必须附件','操作类型']];
+  const rows = [['事业部','产品组名称','产品组ID','源语言','检查类型名称','检查类型编码','检查类型启用状态','分组名称','分组编码','分组启用状态','检查项名称','检查项编码','检查项启用状态','检查标准','检查标准编码','是否必须附件']];
   const res = filteredItems();
   const typeN = new Set(res.map(x => x.t.ctCode)).size;
   const itemN = res.length;
   for (const {bu, t, g, it} of res)
     rows.push([buLabel(bu.code), t.deviceType, t.deviceGroup, t.sourceLanguage || '简体中文',
-      t.name, isOff('type', t.ctCode) ? '禁用' : '启用', t.ctCode, g.name, g.gpCode, it.name, it.itCode, it.standard, it.stCode,
-      it.attach ? '是' : '否', '更新']);
+      t.name, t.ctCode, isOff('type', t.ctCode) ? '禁用' : '启用', g.name, g.gpCode,
+      isOff('group', g.gpCode) ? '禁用' : '启用', it.name, it.itCode,
+      isOff('item', it.itCode) ? '禁用' : '启用', it.standard, it.stCode,
+      it.attach ? '是' : '否']);
   const ws = XLSX.utils.aoa_to_sheet(rows);
   ws['!cols'] = rows[0].map(h => ({wch: Math.max(12, Math.min(34, String(h).length * 2 + 6))}));
   const refRows = [['源语言全称（填写值）','中文名称','系统代码','适用范围'],
     ...SIMP_LANGUAGE_NAMES,
     [],
     ['对象类型','','',''],['检查类型','','',''],['分组','','',''],['检查项','','',''],['检查标准','','',''],
-    [],['检查类型启用状态','启用 / 禁用 / 1 / 0','',''],['是否必须附件','是 / 否 / 1 / 0','',''],['操作类型','新增 / 更新 / 新增或更新','','']
+    [],['检查类型启用状态','启用 / 禁用 / 1 / 0','',''],['分组启用状态','启用 / 禁用 / 1 / 0','',''],
+    ['检查项启用状态','启用 / 禁用 / 1 / 0','',''],['是否必须附件','是 / 否 / 1 / 0','','']
   ];
   const wsRef = XLSX.utils.aoa_to_sheet(refRows);
   wsRef['!cols'] = [{wch:28},{wch:24},{wch:16},{wch:14}];
@@ -2704,7 +2707,7 @@ function doExport(){
     ['必填标识','字段名后的星号 * 表示必填；没有星号的字段为非必填。'],
     ['语言填写','源语言填写简体中文、English 等完整名称，不填写系统语言代码。'],
     ['示例行','检查项数据第 2 行为浅色示例，请按实际数据替换或删除后再导入。'],
-    ['参考项','请使用“参考项”Sheet 中的语言全称、附件取值和操作类型。']
+    ['参考项','请使用“参考项”Sheet 中的语言全称、状态和附件取值。']
   ];
   const wsGuide = XLSX.utils.aoa_to_sheet(guideRows);
   wsGuide['!cols'] = [{wch:16},{wch:72}];
@@ -2845,9 +2848,10 @@ const SIMP_FIELDS = {
   attach: {label:'是否必须附件', required:true, aliases:['是否必须附件','是否附件']},
   ctCode: {label:'检查类型编码', required:false, aliases:['检查类型编码','CT编码']},
   gpCode: {label:'分组编码', required:false, aliases:['分组编码','GP编码']},
+  groupStatus: {label:'分组启用状态', required:false, aliases:['分组启用状态','分组状态']},
   itCode: {label:'检查项编码', required:false, aliases:['检查项编码','IT编码']},
   stCode: {label:'检查标准编码', required:false, aliases:['检查标准编码','ST编码']},
-  operation: {label:'操作类型', required:false, aliases:['操作类型','操作']}
+  itemStatus: {label:'检查项启用状态', required:false, aliases:['检查项启用状态','检查项状态']}
 };
 const SIMP_LANGUAGE_NAMES = [
   ['简体中文','简体中文','zh_CN','源语言/目标语言'],
@@ -2957,6 +2961,13 @@ function simpValidate(parsed, replaceMode){
     const row = {...raw,rowNo,errors:[],warnings:[]};
     const addErr = (field,msg) => { const e={row:rowNo,field,message:msg,level:'error'}; row.errors.push(e); errors.push(e); };
     const addWarn = (field,msg) => { const w={row:rowNo,field,message:msg,level:'warning'}; row.warnings.push(w); warnings.push(w); };
+    const normalizeOptionalStatus = (value, field) => {
+      const v = String(value || '').toLowerCase();
+      if (!v || ['启用','1','true','y','yes'].includes(v)) return 1;
+      if (['禁用','0','false','n','no'].includes(v)) return 0;
+      addErr(field,'仅支持“启用/禁用”或“1/0”');
+      return 1;
+    };
     for (const [key,d] of Object.entries(SIMP_FIELDS)){
       if (d.required && !row[key]) addErr(d.label,'必填项为空');
     }
@@ -2972,7 +2983,8 @@ function simpValidate(parsed, replaceMode){
     if (['启用','1','true','y','yes'].includes(sv)) row.typeEnabled = 1;
     else if (['禁用','0','false','n','no'].includes(sv)) row.typeEnabled = 0;
     else addErr('检查类型启用状态','仅支持“启用/禁用”或“1/0”');
-    if (row.operation && !['新增','更新','新增或更新',''].includes(row.operation)) addErr('操作类型','仅支持“新增/更新/新增或更新”');
+    row.groupEnabled = normalizeOptionalStatus(row.groupStatus,'分组启用状态');
+    row.itemEnabled = normalizeOptionalStatus(row.itemStatus,'检查项启用状态');
     const pg = masters.byId.get(row.productId);
     if (pg){
       if (row.productName && row.productName !== pg.name) addWarn('产品组名称','与产品组 ID 对应名称不一致，导入后按同步名称覆盖');
@@ -2999,7 +3011,8 @@ function simpValidate(parsed, replaceMode){
     if (gk){
       const st = groupState.get(gk);
       if (st && row.gpCode && st.gpCode && row.gpCode !== st.gpCode) addErr('分组编码','同一检查类型下同名分组出现不同编码');
-      if (!st) groupState.set(gk,{gpCode:row.gpCode || ''});
+      if (st && st.groupEnabled !== row.groupEnabled) addErr('分组启用状态','同一分组的多行启用状态不一致');
+      if (!st) groupState.set(gk,{gpCode:row.gpCode || '',groupEnabled:row.groupEnabled});
       else if (!st.gpCode && row.gpCode) st.gpCode = row.gpCode;
     }
     if (ik){
@@ -3070,7 +3083,7 @@ async function simpValidateSelectedFile(){
 }
 function simpDownloadTemplate(){
   if (typeof XLSX === 'undefined') return toast('Excel 解析组件未加载，请联网刷新后重试');
-  const headers = ['事业部*','产品组名称*','产品组ID*','源语言*','检查类型名称*','检查类型启用状态*','检查类型编码','分组名称*','分组编码','检查项名称*','检查项编码','检查标准*','检查标准编码','是否必须附件*','操作类型'];
+  const headers = ['事业部*','产品组名称*','产品组ID*','源语言*','检查类型名称*','检查类型编码','检查类型启用状态*','分组名称*','分组编码','分组启用状态','检查项名称*','检查项编码','检查项启用状态','检查标准*','检查标准编码','是否必须附件*'];
   const ws = XLSX.utils.aoa_to_sheet([headers]);
   ws['!cols'] = headers.map(h => ({wch: Math.max(12, Math.min(30, String(h).length * 2 + 6))}));
   const helpRows = [
@@ -3083,7 +3096,7 @@ function simpDownloadTemplate(){
     ['源语言','按检查类型实际语言填写；同一检查类型多行必须一致。'],
     ['编码规则','CT / GP / IT / ST 编码可留空，由系统自动生成；更新回灌时填写原编码。'],
     ['示例说明','可参考下一行示例，不要将示例作为业务数据提交。'],
-    ['示例行','重企事业部','塔机','42','简体中文','上车随检','启用','','变幅机构','','变幅钢丝绳','','表面有润滑油、无锈蚀；无散股，无断丝断股；是否张紧；无乱绳、跳槽、与结构件干涉现象；钢丝绳固定可靠','','是','新增']
+    ['示例行','重企事业部','塔机','42','简体中文','上车随检','','启用','变幅机构','','启用','变幅钢丝绳','','启用','表面有润滑油、无锈蚀；无散股，无断丝断股；是否张紧；无乱绳、跳槽、与结构件干涉现象；钢丝绳固定可靠','','是']
   ];
   const wsHelp = XLSX.utils.aoa_to_sheet(helpRows);
   wsHelp['!cols'] = [{wch:16},{wch:18},{wch:16},{wch:12},{wch:14},{wch:18},{wch:12},{wch:16},{wch:18},{wch:16},{wch:20},{wch:16},{wch:42},{wch:16},{wch:14},{wch:12}];
@@ -3097,8 +3110,9 @@ function simpDownloadTemplate(){
     ['检查标准','','',''],
     [],
     ['检查类型启用状态','启用 / 禁用 / 1 / 0','',''],
-    ['是否必须附件','是 / 否 / 1 / 0','',''],
-    ['操作类型','新增 / 更新 / 新增或更新','','']
+    ['分组启用状态','启用 / 禁用 / 1 / 0','',''],
+    ['检查项启用状态','启用 / 禁用 / 1 / 0','',''],
+    ['是否必须附件','是 / 否 / 1 / 0','','']
   ];
   const wsRef = XLSX.utils.aoa_to_sheet(refRows);
   wsRef['!cols'] = [{wch:28},{wch:24},{wch:16},{wch:14}];
@@ -3128,6 +3142,8 @@ function simpApplyImport(){
   }
   const created = {types:0,groups:0,items:0};
   const importedTypeStatus = new Map();
+  const importedGroupStatus = new Map();
+  const importedItemStatus = new Map();
   for (const row of rows){
     let bu = DATA.bus.find(b => buLabel(b.code) === row.buCanonical);
     if (!bu){
@@ -3149,6 +3165,7 @@ function simpApplyImport(){
       group = {gpCode:nextCode('GP'),name:row.groupName,items:[]};
       type.groups.push(group); created.groups++;
     }
+    importedGroupStatus.set(group.gpCode,row.groupEnabled);
     let item = row.itCode ? group.items.find(it => it.itCode === row.itCode) : null;
     if (!item){
       item = {itCode:nextCode('IT'),stCode:nextCode('ST'),name:row.itemName,standard:row.standard,attach:row.attach,sort:group.items.length+1};
@@ -3156,6 +3173,7 @@ function simpApplyImport(){
     }else{
       item.name=row.itemName; item.standard=row.standard; item.attach=row.attach;
     }
+    importedItemStatus.set(item.itCode,row.itemEnabled);
     type.itemCount = type.groups.reduce((n,g)=>n+g.items.length,0);
     type.groupCount = type.groups.length;
     importedTypeStatus.set(type.ctCode,row.typeEnabled);
@@ -3163,6 +3181,12 @@ function simpApplyImport(){
   }
   for (const [ctCode,enabled] of importedTypeStatus){
     if (enabled) OFF.type.delete(ctCode); else OFF.type.add(ctCode);
+  }
+  for (const [gpCode,enabled] of importedGroupStatus){
+    if (enabled) OFF.group.delete(gpCode); else OFF.group.add(gpCode);
+  }
+  for (const [itCode,enabled] of importedItemStatus){
+    if (enabled) OFF.item.delete(itCode); else OFF.item.add(itCode);
   }
   syncUnconfiguredTypes();
   const firstBu = rows[0].buCanonical;
