@@ -571,9 +571,9 @@ const PRODUCT_GROUPS = (window.SANVIST_PRODUCT_GROUPS || []).map(x => ({
 
 let types = [
   {code:'CT200001',name:'日检',productGroupId:'AK',productGroupName:'电动自卸车',deviceType:'电动自卸车',bu:'工车',sourceLanguage:'简体中文',sort:1,status:'normal',
-    typeTrans:{en:'Daily inspection'},
-    groupTrans:{en:{GP200001:'Engine',GP200002:'Braking system',GP200003:'Electrical system'}},
-    itemTrans:{en:{
+    typeTrans:{en_US:'Daily inspection'},
+    groupTrans:{en_US:{GP200001:'Engine',GP200002:'Braking system',GP200003:'Electrical system'}},
+    itemTrans:{en_US:{
       IT200001:{group:'Engine',item:'Engine oil',standard:'Check daily that the engine oil level is not below the center line of the dipstick.'},
       IT200002:{group:'Engine',item:'Antifreeze',standard:'Check daily that the coolant level is not below the center line of the coolant expansion tank sight window.'},
       IT200003:{group:'Braking system',item:'Service brake',standard:'Check daily that the service and parking brakes operate effectively with no abnormal noise or air leakage.'},
@@ -619,28 +619,28 @@ let logs = [
 let currentTab = 'items';
 let editingItemId = null;
 let deleting = null;
-let enterpriseI18nLang = 'en';
+let enterpriseI18nLang = 'en_US';
 let languageState = [
-  {code:'zh-CN',name:'简体中文',role:'基础语言',on:true,status:'已确认'},
-  {code:'en',name:'英语',on:true,status:'已确认'},
-  {code:'id',name:'印尼语',on:true,status:'已确认'},
-  {code:'es',name:'西班牙语',on:false,status:'未启用'},
-  {code:'pt',name:'葡萄牙语',on:false,status:'未启用'},
-  {code:'fr',name:'法语',on:true,status:'待复核'},
-  {code:'th',name:'泰语',on:true,status:'已确认'},
-  {code:'ar',name:'阿拉伯语',on:false,status:'未启用'},
-  {code:'ru',name:'俄语',on:false,status:'未启用'},
-  {code:'de',name:'德语',on:false,status:'未启用'},
-  {code:'it',name:'意大利语',on:false,status:'未启用'},
-  {code:'km',name:'柬埔寨语',on:false,status:'未启用'},
-  {code:'ko',name:'韩语',on:false,status:'未启用'},
-  {code:'vi',name:'越南语',on:false,status:'未启用'},
-  {code:'ms',name:'马来语',on:false,status:'未启用'}
+  {code:'zh_CN',name:'汉语',on:true,status:'已确认'},
+  {code:'en_US',name:'英语',on:true,status:'已确认'},
+  {code:'es_ES',name:'西班牙语',on:false,status:'未启用'},
+  {code:'fr_FR',name:'法语',on:true,status:'待复核'},
+  {code:'id_ID',name:'印尼语',on:true,status:'已确认'},
+  {code:'pt_PT',name:'葡萄牙语',on:false,status:'未启用'},
+  {code:'ru_RU',name:'俄语',on:false,status:'未启用'},
+  {code:'th_TH',name:'泰语',on:true,status:'已确认'},
+  {code:'ar_ST',name:'阿拉伯语',on:false,status:'未启用'},
+  {code:'de_DE',name:'德语',on:false,status:'未启用'},
+  {code:'it_IT',name:'意大利语',on:false,status:'未启用'},
+  {code:'km_KH',name:'柬埔寨语',on:false,status:'未启用'},
+  {code:'ko_KR',name:'韩语',on:false,status:'未启用'},
+  {code:'ms_MY',name:'马来语',on:false,status:'未启用'},
+  {code:'vi_VN',name:'越南语',on:false,status:'未启用'}
 ];
-const SOURCE_LANGUAGE_OPTIONS=['简体中文','English','Bahasa Indonesia','Español','Português','Français','ไทย','العربية','Русский','Deutsch','Italiano','ភាសាខ្មែរ','한국어','Tiếng Việt','Bahasa Melayu'];
+const SOURCE_LANGUAGE_OPTIONS=['简体中文','English','Español','Français','Bahasa Indonesia','Português','Русский','ไทย','العربية','Deutsch','Italiano','ភាសាខ្មែរ','한국어','Bahasa Melayu','Tiếng Việt'];
 const sourceLanguageOptions=selected=>SOURCE_LANGUAGE_OPTIONS.map(name=>`<option value="${esc(name)}" ${name===selected?'selected':''}>${esc(name)}</option>`).join('');
 const SOURCE_LANGUAGE_BY_LOCALE={zh:'简体中文',en:'English',id:'Bahasa Indonesia',es:'Español',pt:'Português',fr:'Français',th:'ไทย',ar:'العربية',ru:'Русский',de:'Deutsch',it:'Italiano',km:'ភាសាខ្មែរ',ko:'한국어',vi:'Tiếng Việt',ms:'Bahasa Melayu'};
-const SOURCE_LANGUAGE_CODE_BY_NAME={'简体中文':'zh-CN','English':'en','Bahasa Indonesia':'id','Español':'es','Português':'pt','Français':'fr','ไทย':'th','العربية':'ar','Русский':'ru','Deutsch':'de','Italiano':'it','ភាសាខ្មែរ':'km','한국어':'ko','Tiếng Việt':'vi','Bahasa Melayu':'ms'};
+const SOURCE_LANGUAGE_CODE_BY_NAME={'简体中文':'zh_CN','English':'en_US','Español':'es_ES','Français':'fr_FR','Bahasa Indonesia':'id_ID','Português':'pt_PT','Русский':'ru_RU','ไทย':'th_TH','العربية':'ar_ST','Deutsch':'de_DE','Italiano':'it_IT','ភាសាខ្មែរ':'km_KH','한국어':'ko_KR','Bahasa Melayu':'ms_MY','Tiếng Việt':'vi_VN'};
 const currentSystemSourceLanguage=()=>SOURCE_LANGUAGE_BY_LOCALE[(navigator.language||'en').toLowerCase().split('-')[0]]||'English';
 
 const $ = id => document.getElementById(id);
@@ -2769,7 +2769,7 @@ function openLanguages(typeCode=''){
   if(!currentType){toast('请从检查类型进入多语言译文');return}
   const sourceLanguageCode=SOURCE_LANGUAGE_CODE_BY_NAME[currentType.sourceLanguage||'简体中文'];
   const targets=languageState.filter(x=>!x.role&&x.code!==sourceLanguageCode);
-  if(!targets.some(x=>x.code===enterpriseI18nLang))enterpriseI18nLang=targets[0]?.code||'en';
+  if(!targets.some(x=>x.code===enterpriseI18nLang))enterpriseI18nLang=targets[0]?.code||'en_US';
   const flat=[];
   const typeGroups=groups.filter(g=>g.ct===currentType.code);
   typeGroups.forEach(g=>{
@@ -2798,13 +2798,13 @@ function openLanguages(typeCode=''){
     const lang=targets.find(x=>x.code===enterpriseI18nLang)||targets[0];
     const targetName=currentType.typeTrans?.[lang.code]||'';
     return `<div class="i18n-pair-block"><span class="pair-label">检查类型 · 源文案（${esc(currentType.sourceLanguage||'简体中文')}）</span><b>${esc(currentType.name)}</b></div>
-      <div class="i18n-pair-block${['ar'].includes(lang.code)?' rtl':''}"><span class="pair-label">检查类型 · 译文（${esc(lang.name)}）</span><b>${targetName?esc(targetName):'暂无译文'}</b></div>
+      <div class="i18n-pair-block${['ar_ST'].includes(lang.code)?' rtl':''}"><span class="pair-label">检查类型 · 译文（${esc(lang.name)}）</span><b>${targetName?esc(targetName):'暂无译文'}</b></div>
       <button class="i18n-edit-link" data-edit-type-translation>编辑检查类型译文</button>`;
   };
   const buildHierarchyTable=()=>{
     const translated=itemTrans(enterpriseI18nLang);
     const lang=targets.find(x=>x.code===enterpriseI18nLang)||targets[0];
-    const rtl=lang.code==='ar'?' rtl':'';
+    const rtl=lang.code==='ar_ST'?' rtl':'';
     const rows=typeGroups.map(g=>{
       const groupItems=flat.filter(entry=>entry.g.groupCode===g.groupCode);
       const groupTarget=groupTranslation(g,lang.code);
