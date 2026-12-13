@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SanVIST 企业检查项管理原型</title>
+<link rel="icon" href="data:,">
 <script src="../../../shared/product-groups.js"></script>
 <script src="vendor/jszip.min.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
@@ -73,6 +74,8 @@
   .actions{margin-left:auto;display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;max-width:760px}
   .btn{height:34px;padding:0 12px;border:1px solid var(--border);border-radius:6px;background:#fff;display:inline-flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;transition:.15s}
   .btn:hover{border-color:#B9C0CC;background:#FBFCFD}
+  .btn:disabled{opacity:.45;cursor:not-allowed;background:#F4F5F7;color:var(--text-3)}
+  .btn:disabled:hover{border-color:var(--border);background:#F4F5F7}
   .btn.primary{background:var(--primary);border-color:var(--primary);color:#fff}
   .btn.primary:hover{background:#AD0812}
   .btn.subtle{background:var(--head)}
@@ -194,6 +197,21 @@
   .i18n-bar i{display:block;height:100%;background:var(--green)}
   .i18n-drawer-cover-title{font-size:12px;color:var(--text-3);margin:20px 0 8px}
   .i18n-drawer-actions{margin-right:auto;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .i18n-batch-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .i18n-batch-hint{width:100%;font-size:11.5px;color:var(--text-3)}
+  .translation-batch-context{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+  .translation-batch-context>div{border:1px solid var(--border);border-radius:7px;padding:10px 12px;background:#FAFBFC;min-width:0}
+  .translation-batch-context span{display:block;font-size:11px;color:var(--text-3);margin-bottom:4px}
+  .translation-batch-context b{display:block;font-size:12.5px;color:var(--text);overflow-wrap:anywhere}
+  .translation-batch-steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+  .translation-batch-steps>div{display:flex;align-items:center;gap:8px;border:1px solid var(--border);border-radius:7px;background:#fff;padding:9px 10px;color:var(--text-2);font-size:12px}
+  .translation-batch-steps>div.on{border-color:#F0BBB7;background:var(--primary-bg);color:var(--primary);font-weight:600}
+  .translation-batch-steps i{width:22px;height:22px;border-radius:999px;background:#E7EAF0;color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:11px;flex:none}
+  .translation-batch-steps>div.on i{background:var(--primary);color:#fff}
+  .translation-batch-download{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:12px;padding:12px 14px;border:1px solid var(--border);border-radius:7px;background:#fff}
+  .translation-batch-download>div{min-width:0}
+  .translation-batch-download b{display:block;font-size:13px;margin-bottom:4px}
+  .translation-batch-download span{display:block;font-size:11.5px;color:var(--text-3);line-height:1.5}
   .translation-import-summary{display:none;border:1px solid #BFE8D6;background:#F3FCF8;border-radius:7px;padding:12px 14px;line-height:1.65}
   .translation-import-summary.show{display:block}
   .translation-import-summary.error{border-color:#F0C8C5;background:#FFF7F6;color:#8F1D17}
@@ -341,6 +359,11 @@
     .item-meta{text-align:left}
     .item-actions{justify-content:flex-start}
     .type-actions{width:100%;padding-left:36px}
+    .translation-batch-context,.translation-batch-steps{grid-template-columns:1fr}
+    .translation-batch-download{align-items:flex-start;flex-direction:column}
+    .translation-batch-download .btn{width:100%}
+    .i18n-batch-actions{width:100%}
+    .i18n-batch-actions .btn{flex:1}
   }
   html.embedded .topbar,html.embedded .sidebar{display:none!important}
   html.embedded .layout{height:100vh}
@@ -526,6 +549,7 @@ const ICONS = {
   globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/>',
   download:'<path d="M12 3v12m0 0 5-5m-5 5-5-5"/><path d="M4 20h16"/>',
   upload:'<path d="M12 16V4m0 0L7 9m5-5 5 5"/><path d="M4 20h16"/>',
+  edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
   x:'<path d="m6 6 12 12M18 6 6 18"/>',
   copy:'<rect x="8" y="8" width="11" height="11" rx="1"/><path d="M16 8V5H5v11h3"/>',
@@ -546,7 +570,15 @@ const PRODUCT_GROUPS = (window.SANVIST_PRODUCT_GROUPS || []).map(x => ({
 }));
 
 let types = [
-  {code:'CT200001',name:'日检',productGroupId:'AK',productGroupName:'电动自卸车',deviceType:'电动自卸车',bu:'工车',sourceLanguage:'简体中文',sort:1,status:'normal'},
+  {code:'CT200001',name:'日检',productGroupId:'AK',productGroupName:'电动自卸车',deviceType:'电动自卸车',bu:'工车',sourceLanguage:'简体中文',sort:1,status:'normal',
+    typeTrans:{en:'Daily inspection'},
+    groupTrans:{en:{GP200001:'Engine',GP200002:'Braking system',GP200003:'Electrical system'}},
+    itemTrans:{en:{
+      IT200001:{group:'Engine',item:'Engine oil',standard:'Check daily that the engine oil level is not below the center line of the dipstick.'},
+      IT200002:{group:'Engine',item:'Antifreeze',standard:'Check daily that the coolant level is not below the center line of the coolant expansion tank sight window.'},
+      IT200003:{group:'Braking system',item:'Service brake',standard:'Check daily that the service and parking brakes operate effectively with no abnormal noise or air leakage.'},
+      IT200004:{group:'Electrical system',item:'Lights and horn',standard:'Check daily that the lights, horn, and buzzer operate normally.'}
+    }}},
   {code:'CT200002',name:'周检',productGroupId:'28',productGroupName:'挖掘机',deviceType:'挖掘机',bu:'重机',sourceLanguage:'简体中文',sort:2,status:'normal'},
   {code:'CT200003',name:'月检',productGroupId:'42',productGroupName:'塔机',deviceType:'塔机',bu:'重起',sourceLanguage:'简体中文',sort:3,status:'disabled'}
 ];
@@ -1261,6 +1293,615 @@ function openTranslationImport(typeCode){
     closeModal();
     openLanguages(t.code);
     toast(`译文导入成功：${validatedImport.operations.length} 条`);
+  };
+}
+
+const TRANSLATION_BATCH_META={
+  create:{code:'BULK_CREATE',label:'批量新增',button:'下载新增模板',title:'批量新增译文'},
+  edit:{code:'BULK_EDIT',label:'批量编辑',button:'导出当前译文',title:'批量编辑译文'}
+};
+
+function translationLanguage(code){
+  return languageState.find(x=>!x.role&&x.code===code)||null;
+}
+
+function translationUnitRowsByType(typeCode,langCode){
+  const t=typeByCode(typeCode);
+  const lang=translationLanguage(langCode);
+  if(!t||!lang)return [];
+  const typeItems=items.filter(it=>it.ct===t.code);
+  const typeGroups=groups.filter(g=>g.ct===t.code);
+  const rows=[];
+  const base={
+    productGroupId:t.productGroupId,
+    productGroupName:t.productGroupName,
+    checkTypeId:t.code,
+    checkTypeName:t.name,
+    sourceLanguage:t.sourceLanguage||'简体中文',
+    targetLanguageCode:lang.code,
+    targetLanguage:lang.name,
+    sourceVersion:'v1'
+  };
+  rows.push({
+    ...base,
+    serial:'01',
+    objectType:'检查类型',
+    objectPath:t.name,
+    objectId:t.code,
+    groupId:'',
+    groupName:'',
+    itemId:'',
+    itemName:'',
+    standardId:'',
+    sourceText:t.name,
+    currentTranslation:t.typeTrans?.[lang.code]||''
+  });
+  typeGroups.forEach((g,groupIndex)=>{
+    const groupItems=typeItems.filter(it=>it.groupCode===g.groupCode);
+    const firstItem=groupItems[0];
+    const groupCurrent=t.groupTrans?.[lang.code]?.[g.groupCode]||(
+      firstItem?(t.itemTrans?.[lang.code]?.[firstItem.itemCode]?.group||''):''
+    );
+    const groupSerial=`01.${String(groupIndex+1).padStart(2,'0')}`;
+    rows.push({
+      ...base,
+      serial:groupSerial,
+      objectType:'分组',
+      objectPath:`${t.name} / ${g.group}`,
+      objectId:g.groupCode,
+      groupId:g.groupCode,
+      groupName:g.group,
+      itemId:'',
+      itemName:'',
+      standardId:'',
+      sourceText:g.group,
+      currentTranslation:groupCurrent
+    });
+    groupItems.forEach((it,itemIndex)=>{
+      const current=t.itemTrans?.[lang.code]?.[it.itemCode]||{};
+      const itemSerial=`${groupSerial}.${String(itemIndex+1).padStart(2,'0')}`;
+      rows.push({
+        ...base,
+        serial:itemSerial,
+        objectType:'检查项',
+        objectPath:`${t.name} / ${g.group} / ${it.name}`,
+        objectId:it.itemCode,
+        groupId:g.groupCode,
+        groupName:g.group,
+        itemId:it.itemCode,
+        itemName:it.name,
+        standardId:'',
+        sourceText:it.name,
+        currentTranslation:current.item||''
+      });
+      rows.push({
+        ...base,
+        serial:`${itemSerial}.01`,
+        objectType:'检查标准',
+        objectPath:`${t.name} / ${g.group} / ${it.name} / 检查标准`,
+        objectId:'ST'+it.itemCode.slice(2),
+        groupId:g.groupCode,
+        groupName:g.group,
+        itemId:it.itemCode,
+        itemName:it.name,
+        standardId:'ST'+it.itemCode.slice(2),
+        sourceText:it.standard,
+        currentTranslation:current.standard||''
+      });
+    });
+  });
+  return rows;
+}
+
+function translationBatchStats(typeCode,langCode){
+  const rows=translationUnitRowsByType(typeCode,langCode);
+  const existing=rows.filter(row=>String(row.currentTranslation||'').trim()).length;
+  return {total:rows.length,existing,missing:rows.length-existing};
+}
+
+function translationBatchRows(typeCode,langCode,mode){
+  const rows=translationUnitRowsByType(typeCode,langCode);
+  return rows.filter(row=>mode==='create'
+    ? !String(row.currentTranslation||'').trim()
+    : String(row.currentTranslation||'').trim()
+  );
+}
+
+function translationBatchFileName(t,lang,mode){
+  const safe=value=>String(value).replace(/[\\/:*?"<>|]/g,'_');
+  return `SanVIST_企业检查项多语言翻译数据_${TRANSLATION_BATCH_META[mode].label}_${safe(lang.name)}_${safe(t.name)}.xlsx`;
+}
+
+function buildTranslationBatchWorkbook(t,lang,mode,rows){
+  const headers=['序号','翻译对象类型','对象路径','翻译对象ID','产品组ID','产品组名称','检查类型ID','检查类型名称','分组ID','分组名称','检查项ID','检查项名称','检查标准ID','源语言','源文案','目标语言代码','目标语言','译文','源文案版本'];
+  const data=rows.map(row=>[
+    row.serial,row.objectType,row.objectPath,row.objectId,row.productGroupId,row.productGroupName,
+    row.checkTypeId,row.checkTypeName,row.groupId,row.groupName,row.itemId,row.itemName,
+    row.standardId,row.sourceLanguage,row.sourceText,row.targetLanguageCode,row.targetLanguage,
+    mode==='edit'?(row.currentTranslation||''):'',row.sourceVersion
+  ]);
+  const ws=XLSX.utils.aoa_to_sheet([headers,...data]);
+  ws['!cols']=[10,16,38,18,11,17,15,17,13,17,15,19,15,14,48,15,15,48,15].map(w=>({wch:w}));
+  ws['!autofilter']={ref:`A1:S${rows.length+1}`};
+  const meta=TRANSLATION_BATCH_META[mode];
+  const instructions=XLSX.utils.aoa_to_sheet([
+    ['模板类型',meta.code],
+    ['操作名称',meta.label],
+    ['检查类型ID',t.code],
+    ['检查类型名称',t.name],
+    ['目标语言代码',lang.code],
+    ['目标语言',lang.name],
+    [],
+    ['字段','填写要求'],
+    ['序号 / 对象路径','用于展示检查类型、分组、检查项和检查标准的层级关系，请勿修改。'],
+    ['翻译对象类型 / 翻译对象ID','一行只翻译一个对象，请勿修改。'],
+    ['产品组、检查类型、分组、检查项、检查标准ID','系统字段，用于校验对象归属，请勿修改。'],
+    ['源语言 / 源文案 / 源文案版本','用于校验源文案是否变化，请勿修改。'],
+    ['目标语言代码 / 目标语言','由系统导出，一份文件只处理一个目标语言。'],
+    ['译文',mode==='create'?'填写当前语言译文。空白行不会新增。':'仅在需要修改时编辑；未修改的行会在导入时跳过。'],
+    ['模板规则',mode==='create'?'本文件只执行批量新增，已有译文的对象不能出现在文件中。':'本文件只执行批量编辑，暂无译文的对象不能出现在文件中。'],
+    ['导入规则','任意一行校验失败时整批阻断，不写入部分译文。']
+  ]);
+  instructions['!cols']=[{wch:36},{wch:100}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'翻译数据');
+  XLSX.utils.book_append_sheet(wb,instructions,'填写说明');
+  return wb;
+}
+
+async function exportTranslationBatch(typeCode,langCode,mode){
+  const t=typeByCode(typeCode);
+  const lang=translationLanguage(langCode);
+  if(!t||!lang)return toast('请选择需要处理的目标语言');
+  const rows=translationBatchRows(typeCode,langCode,mode);
+  if(!rows.length){
+    toast(mode==='create'?'当前语言暂无待新增译文':'当前语言暂无已有译文');
+    return;
+  }
+  if(!window.XLSX)return toast('Excel 导出组件未加载');
+  const wb=buildTranslationBatchWorkbook(t,lang,mode,rows);
+  XLSX.writeFile(wb,translationBatchFileName(t,lang,mode),{compression:true});
+  addLog('导出',mode==='create'?'批量新增模板':'批量编辑模板',t.code,`${lang.name} ${rows.length} 个翻译对象`,'语言管理');
+  toast(`已导出${lang.name}${TRANSLATION_BATCH_META[mode].label}模板`);
+}
+
+function currentTranslationForUnit(t,row,langCode){
+  if(row.objectType==='检查类型')return t.typeTrans?.[langCode]||'';
+  if(row.objectType==='分组'){
+    const firstItem=items.find(it=>it.ct===t.code&&it.groupCode===row.groupId);
+    return t.groupTrans?.[langCode]?.[row.groupId]||(
+      firstItem?(t.itemTrans?.[langCode]?.[firstItem.itemCode]?.group||''):''
+    );
+  }
+  if(row.objectType==='检查项')return t.itemTrans?.[langCode]?.[row.itemId]?.item||'';
+  if(row.objectType==='检查标准')return t.itemTrans?.[langCode]?.[row.itemId]?.standard||'';
+  return '';
+}
+
+function openTranslationBatch(typeCode,mode){
+  const t=typeByCode(typeCode);
+  const lang=translationLanguage(enterpriseI18nLang);
+  const meta=TRANSLATION_BATCH_META[mode];
+  if(!t||!lang||!meta)return toast('批量操作参数无效');
+  const batchRows=translationBatchRows(typeCode,lang.code,mode);
+  if(!batchRows.length){
+    toast(mode==='create'?'当前语言暂无待新增译文':'当前语言暂无已有译文');
+    return;
+  }
+  const typeGroups=groups.filter(g=>g.ct===t.code);
+  const typeItems=items.filter(it=>it.ct===t.code);
+  const groupByCode=new Map(typeGroups.map(g=>[g.groupCode,g]));
+  const itemByCode=new Map(typeItems.map(it=>[it.itemCode,it]));
+  const sourceLanguageCode=SOURCE_LANGUAGE_CODE_BY_NAME[t.sourceLanguage||'简体中文'];
+  const languageByCode=new Map(languageState.filter(x=>!x.role).map(x=>[x.code,x]));
+  const unitMap=new Map(translationUnitRowsByType(t.code,lang.code).map(unit=>[`${unit.objectType}|${unit.objectId}`,unit]));
+  let validatedImport=null;
+  showModal(`
+    <div class="dialog-head">
+      <div class="dialog-title">${meta.title}</div>
+      <span class="badge tenant">目标语言：${esc(lang.name)}</span>
+      <button class="close" id="translationBatchClose" aria-label="关闭批量译文弹窗">${ico('x')}</button>
+    </div>
+    <div class="dialog-body">
+      <div class="translation-batch-context">
+        <div><span>产品组</span><b>${esc(t.productGroupName)} · ${esc(t.productGroupId)}</b></div>
+        <div><span>检查类型</span><b>${esc(t.name)} · ${esc(t.code)}</b></div>
+        <div><span>本次对象</span><b>${batchRows.length} 个翻译对象</b></div>
+      </div>
+      <div class="translation-batch-steps">
+        <div class="on"><i>1</i><span>${mode==='create'?'下载新增模板':'导出当前译文'}</span></div>
+        <div><i>2</i><span>填写或修改译文</span></div>
+        <div><i>3</i><span>上传校验</span></div>
+      </div>
+      <div class="i18n-notice info">${ico('info')}<span>${mode==='create'
+        ?'新增模板只包含当前语言尚未翻译的对象。填写译文后上传，空白行不会新增。'
+        :'编辑文件带出已有译文。只修改需要调整的行，未修改行不会更新。'}</span></div>
+      <div class="translation-batch-download">
+        <div><b>${meta.button}</b><span>一份文件只处理 ${esc(lang.name)}，检查类型固定为 ${esc(t.name)}。</span></div>
+        <button class="btn" id="downloadTranslationBatch"><span class="icon" data-icon="download"></span>${meta.button}</button>
+      </div>
+      <label class="import-upload-zone" id="translationBatchUploadZone" for="translationBatchFile">
+        <span class="import-upload-icon">${ico('upload')}</span>
+        <span class="import-upload-title">上传${meta.label}文件</span>
+        <span class="import-upload-meta">支持 .xlsx、.xls，必须使用当前入口下载的模板</span>
+        <span class="import-file-name" id="translationBatchFileName"></span>
+      </label>
+      <input type="file" id="translationBatchFile" accept=".xlsx,.xls" style="display:none">
+      <div class="translation-import-summary" id="translationBatchSummary"></div>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn" id="translationBatchCancel">返回多语言译文</button>
+      <button class="btn primary" id="confirmTranslationBatch" disabled>确认${meta.label}</button>
+    </div>`,'wide',()=>openLanguages(t.code));
+  const back=()=>{closeModal();openLanguages(t.code)};
+  $('translationBatchClose').onclick=back;
+  $('translationBatchCancel').onclick=back;
+  $('downloadTranslationBatch').onclick=()=>exportTranslationBatch(t.code,lang.code,mode);
+  $('translationBatchFile').onchange=async event=>{
+    const file=event.target.files?.[0];
+    if(!file)return;
+    validatedImport=null;
+    $('confirmTranslationBatch').disabled=true;
+    $('translationBatchFileName').innerHTML=`${ico('check')} ${esc(file.name)}`;
+    $('translationBatchFileName').classList.add('show');
+    const summary=$('translationBatchSummary');
+    summary.className='translation-import-summary show';
+    summary.innerHTML='<b>正在读取并校验文件...</b>';
+    try{
+      if(!window.XLSX)throw new Error('Excel 解析组件未加载');
+      const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+      if(!wb.Sheets['翻译数据'])throw new Error('文件中缺少“翻译数据”工作表');
+      const infoSheet=wb.Sheets['填写说明'];
+      const infoRows=infoSheet?XLSX.utils.sheet_to_json(infoSheet,{header:1,defval:''}):[];
+      const info={};
+      infoRows.forEach(([key,value])=>{if(key)info[String(key).trim()]=String(value??'').trim()});
+      if(info['模板类型']!==meta.code)throw new Error(`当前操作是${meta.label}，但上传的是其他类型模板`);
+      if(!info['检查类型ID'])throw new Error('文件缺少检查类型ID');
+      if(info['检查类型ID']!==t.code)throw new Error('文件检查类型与当前页面不一致');
+      if(!info['目标语言代码'])throw new Error('文件缺少目标语言代码');
+      if(info['目标语言代码']!==lang.code)throw new Error('文件目标语言与当前页面不一致');
+      const matrix=XLSX.utils.sheet_to_json(wb.Sheets['翻译数据'],{header:1,defval:''});
+      if(!matrix.length)throw new Error('翻译数据为空');
+      const headers=matrix[0].map(v=>String(v||'').trim());
+      const required=['序号','翻译对象类型','对象路径','翻译对象ID','产品组ID','产品组名称','检查类型ID','检查类型名称','分组ID','分组名称','检查项ID','检查项名称','检查标准ID','源语言','源文案','目标语言代码','目标语言','译文','源文案版本'];
+      const missing=required.filter(name=>!headers.includes(name));
+      if(missing.length)throw new Error(`缺少必填列：${missing.join('、')}`);
+      const errors=[];
+      const operations=[];
+      let unchanged=0;
+      let blank=0;
+      const seen=new Set();
+      matrix.slice(1).forEach((values,index)=>{
+        const rowNo=index+2;
+        const row={};
+        headers.forEach((name,i)=>row[name]=String(values[i]??'').trim());
+        if(!Object.values(row).some(Boolean))return;
+        const objectType=row['翻译对象类型'];
+        const objectId=row['翻译对象ID'];
+        const rowLang=languageByCode.get(row['目标语言代码']);
+        const group=row['分组ID']?groupByCode.get(row['分组ID']):null;
+        const item=row['检查项ID']?itemByCode.get(row['检查项ID']):null;
+        const expected=unitMap.get(`${objectType}|${objectId}`);
+        if(!['检查类型','分组','检查项','检查标准'].includes(objectType))errors.push(`第 ${rowNo} 行：翻译对象类型无效`);
+        if(!expected)errors.push(`第 ${rowNo} 行：翻译对象ID不存在或不在当前检查类型下`);
+        if(row['产品组ID']!==String(t.productGroupId))errors.push(`第 ${rowNo} 行：产品组ID与当前检查类型不一致`);
+        if(row['产品组名称']&&row['产品组名称']!==t.productGroupName)errors.push(`第 ${rowNo} 行：产品组名称与当前检查类型不一致`);
+        if(row['检查类型ID']!==t.code)errors.push(`第 ${rowNo} 行：检查类型ID与当前页面不一致`);
+        if(row['检查类型名称']&&row['检查类型名称']!==t.name)errors.push(`第 ${rowNo} 行：检查类型名称与当前页面不一致`);
+        if(!rowLang||rowLang.code!==lang.code)errors.push(`第 ${rowNo} 行：目标语言与本次批量操作不一致`);
+        if(row['目标语言']&&row['目标语言']!==lang.name)errors.push(`第 ${rowNo} 行：目标语言名称不一致`);
+        if(row['源语言']!==(t.sourceLanguage||'简体中文'))errors.push(`第 ${rowNo} 行：源语言与当前检查类型不一致`);
+        if(row['源文案版本']!=='v1')errors.push(`第 ${rowNo} 行：源文案版本已失效，请重新导出`);
+        if(objectType==='分组'){
+          if(!group)errors.push(`第 ${rowNo} 行：分组ID不存在`);
+          if(row['分组ID']!==objectId)errors.push(`第 ${rowNo} 行：翻译对象ID与分组ID不一致`);
+          if(row['检查项ID']||row['检查标准ID'])errors.push(`第 ${rowNo} 行：分组行不能填写下级对象ID`);
+        }
+        if(objectType==='检查项'){
+          if(!group||!item)errors.push(`第 ${rowNo} 行：检查项或分组ID不存在`);
+          if(item&&item.groupCode!==row['分组ID'])errors.push(`第 ${rowNo} 行：检查项不属于所填分组`);
+          if(row['检查项ID']!==objectId)errors.push(`第 ${rowNo} 行：翻译对象ID与检查项ID不一致`);
+          if(row['检查标准ID'])errors.push(`第 ${rowNo} 行：检查项行不能填写检查标准ID`);
+        }
+        if(objectType==='检查标准'){
+          if(!group||!item||!row['检查标准ID'])errors.push(`第 ${rowNo} 行：检查标准必须填写完整父级和检查标准ID`);
+          if(item&&row['检查标准ID']!=='ST'+item.itemCode.slice(2))errors.push(`第 ${rowNo} 行：检查标准不属于所填检查项`);
+          if(row['检查标准ID']!==objectId)errors.push(`第 ${rowNo} 行：翻译对象ID与检查标准ID不一致`);
+        }
+        if(objectType==='检查类型'&&(row['分组ID']||row['检查项ID']||row['检查标准ID']))errors.push(`第 ${rowNo} 行：检查类型行不能填写下级对象ID`);
+        if(expected&&row['源文案']!==expected.sourceText)errors.push(`第 ${rowNo} 行：源文案已变化，请重新导出`);
+        if(expected){
+          const current=currentTranslationForUnit(t,expected,lang.code);
+          const targetText=row['译文'];
+          if(!targetText){
+            blank+=1;
+            return;
+          }
+          if(mode==='create'&&current)errors.push(`第 ${rowNo} 行：该对象已有译文，不能使用批量新增`);
+          if(mode==='edit'&&!current)errors.push(`第 ${rowNo} 行：该对象暂无译文，不能使用批量编辑`);
+          if(mode==='edit'&&current===targetText){
+            unchanged+=1;
+            return;
+          }
+          const key=`${objectType}|${objectId}`;
+          if(seen.has(key))errors.push(`第 ${rowNo} 行：同一翻译对象在文件中重复出现`);
+          seen.add(key);
+          operations.push({
+            objectType,
+            objectCode:objectId,
+            groupId:row['分组ID'],
+            itemId:row['检查项ID'],
+            standardId:row['检查标准ID'],
+            languageCode:lang.code,
+            targetText
+          });
+        }
+      });
+      if(!operations.length&&!errors.length)errors.push(mode==='create'?'没有找到已填写的译文':'没有检测到译文修改');
+      if(errors.length){
+        summary.className='translation-import-summary show error';
+        summary.innerHTML=`<b>校验失败 ${errors.length} 项</b><ul class="validation-list">${errors.slice(0,20).map(e=>`<li>${esc(e)}</li>`).join('')}</ul>${errors.length>20?'<div>仅展示前 20 项，请修正后重新上传。</div>':''}`;
+        return;
+      }
+      validatedImport={operations,unchanged,blank};
+      summary.className='translation-import-summary show';
+      summary.innerHTML=mode==='create'
+        ?`<b>校验通过</b><br>可新增 ${operations.length} 条，空白跳过 ${blank} 条，目标语言为 ${esc(lang.name)}。`
+        :`<b>校验通过</b><br>检测到 ${operations.length} 条修改，未修改跳过 ${unchanged} 条，空白跳过 ${blank} 条。`;
+      $('confirmTranslationBatch').disabled=false;
+    }catch(error){
+      summary.className='translation-import-summary show error';
+      summary.innerHTML=`<b>文件读取失败</b><br>${esc(error.message||'无法读取译文文件')}`;
+    }
+  };
+  $('confirmTranslationBatch').onclick=()=>{
+    if(!validatedImport)return;
+    t.typeTrans=t.typeTrans||{};
+    t.groupTrans=t.groupTrans||{};
+    t.itemTrans=t.itemTrans||{};
+    validatedImport.operations.forEach(op=>{
+      t.groupTrans[op.languageCode]=t.groupTrans[op.languageCode]||{};
+      t.itemTrans[op.languageCode]=t.itemTrans[op.languageCode]||{};
+      if(op.objectType==='检查类型'){
+        t.typeTrans[op.languageCode]=op.targetText;
+        return;
+      }
+      if(op.objectType==='分组'){
+        t.groupTrans[op.languageCode][op.objectCode]=op.targetText;
+        typeItems.filter(it=>it.groupCode===op.objectCode).forEach(it=>{
+          t.itemTrans[op.languageCode][it.itemCode]=t.itemTrans[op.languageCode][it.itemCode]||{group:'',item:'',standard:''};
+          t.itemTrans[op.languageCode][it.itemCode].group=op.targetText;
+        });
+        return;
+      }
+      const itemCode=op.objectType==='检查项'?op.objectCode:
+        typeItems.find(it=>'ST'+it.itemCode.slice(2)===op.objectCode)?.itemCode||'';
+      if(!itemCode)return;
+      t.itemTrans[op.languageCode][itemCode]=t.itemTrans[op.languageCode][itemCode]||{group:'',item:'',standard:''};
+      if(op.objectType==='检查项')t.itemTrans[op.languageCode][itemCode].item=op.targetText;
+      if(op.objectType==='检查标准')t.itemTrans[op.languageCode][itemCode].standard=op.targetText;
+    });
+    addLog('导入',mode==='create'?'批量新增译文':'批量编辑译文',t.code,`${lang.name} ${validatedImport.operations.length} 条`,'语言管理');
+    closeModal();
+    openLanguages(t.code);
+    toast(`${meta.label}成功：${validatedImport.operations.length} 条`);
+  };
+}
+
+const WIDE_TRANSLATION_HEADERS=['翻译语言','源语言','产品组ID','产品组名称','检查类型ID','检查类型名称','检查类型译文','分组ID','分组名称','分组译文','检查项ID','检查项名称','检查项译文','检查标准ID','检查标准','检查标准译文'];
+
+function wideTranslationRowsByType(typeCode){
+  const t=typeByCode(typeCode);
+  if(!t)return [];
+  const sourceLanguageCode=SOURCE_LANGUAGE_CODE_BY_NAME[t.sourceLanguage||'简体中文'];
+  const languages=languageState.filter(x=>!x.role&&x.code!==sourceLanguageCode);
+  const rows=[];
+  languages.forEach(lang=>{
+    translationUnitRowsByType(t.code,lang.code).forEach(unit=>{
+      const translation=unit.currentTranslation||'';
+      rows.push([
+        lang.name,
+        t.sourceLanguage||'简体中文',
+        t.productGroupId,
+        t.productGroupName,
+        t.code,
+        t.name,
+        unit.objectType==='检查类型'?translation:'',
+        unit.groupId||'',
+        unit.groupName||'',
+        unit.objectType==='分组'?translation:'',
+        unit.itemId||'',
+        unit.itemName||'',
+        unit.objectType==='检查项'?translation:'',
+        unit.standardId||'',
+        unit.objectType==='检查标准'?unit.sourceText:'',
+        unit.objectType==='检查标准'?translation:''
+      ]);
+    });
+  });
+  return rows;
+}
+
+function buildWideTranslationWorkbook(t,rows){
+  const ws=XLSX.utils.aoa_to_sheet([WIDE_TRANSLATION_HEADERS,...rows]);
+  ws['!cols']=[15,14,11,17,15,17,24,13,17,24,15,19,24,15,52,52].map(w=>({wch:w}));
+  ws['!autofilter']={ref:`A1:P${rows.length+1}`};
+  const instructions=XLSX.utils.aoa_to_sheet([
+    ['项目','说明'],
+    ['导入模式','仅批量新增。每一行执行 INSERT，不做更新或覆盖。'],
+    ['语言范围','本文件可包含多种翻译语言；每一行通过 A 列“翻译语言”识别目标语言。'],
+    ['检查类型行','只填写“检查类型译文”，分组、检查项和检查标准字段留空。'],
+    ['分组行','填写分组ID、分组名称，并只填写“分组译文”。'],
+    ['检查项行','填写分组、检查项ID和名称，并只填写“检查项译文”。'],
+    ['检查标准行','填写完整父级ID、检查标准ID和正文，并只填写“检查标准译文”。'],
+    ['插入目标判断','按每行最深层非空ID判断：仅检查类型ID插入检查类型译文；含分组ID插入分组译文；含检查项ID插入检查项译文；含检查标准ID插入检查标准译文。'],
+    ['已有译文','文件中带出的已有译文会在导入时跳过，不覆盖、不重复插入。'],
+    ['空白译文','译文为空的行跳过。'],
+    ['重复校验','同一“翻译对象 + 翻译语言”在文件中只能出现一次。'],
+    ['失败处理','任意一行校验失败时整批回滚。'],
+    ['只读字段','产品组、检查类型、分组、检查项、检查标准及其ID和原文由系统导出，请勿修改。'],
+    ['小批量修改','本模板不支持更新；单条或少量译文调整请在页面中编辑。']
+  ]);
+  instructions['!cols']=[{wch:30},{wch:100}];
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'翻译数据');
+  XLSX.utils.book_append_sheet(wb,instructions,'填写说明');
+  return wb;
+}
+
+function downloadWideTranslationTemplate(typeCode){
+  const t=typeByCode(typeCode);
+  if(!t)return toast('请从检查类型进入多语言译文');
+  if(!window.XLSX)return toast('Excel 导出组件未加载');
+  const rows=wideTranslationRowsByType(typeCode);
+  if(!rows.length)return toast('当前检查类型暂无可导出的翻译对象');
+  const wb=buildWideTranslationWorkbook(t,rows);
+  const filename=`SanVIST_企业检查项多语言翻译数据_${String(t.name).replace(/[\\/:*?"<>|]/g,'_')}.xlsx`;
+  XLSX.writeFile(wb,filename,{compression:true});
+  addLog('导出','翻译数据',t.code,`导出 ${rows.length} 行多语言翻译模板`,'语言管理');
+  toast(`已导出 ${rows.length} 行多语言翻译模板`);
+}
+
+function openWideTranslationImport(typeCode){
+  const t=typeByCode(typeCode);
+  if(!t)return toast('请从检查类型进入多语言译文');
+  const typeGroups=groups.filter(g=>g.ct===t.code);
+  const typeItems=items.filter(it=>it.ct===t.code);
+  const groupByCode=new Map(typeGroups.map(g=>[g.groupCode,g]));
+  const itemByCode=new Map(typeItems.map(it=>[it.itemCode,it]));
+  const languageByName=new Map(languageState.filter(x=>!x.role).map(x=>[x.name,x]));
+  let validatedImport=null;
+  showModal(`
+    <div class="dialog-head">
+      <div class="dialog-title">上传多语言译文</div>
+      <span class="badge tenant">检查类型：${esc(t.name)}</span>
+      <button class="close" id="wideTranslationClose" aria-label="关闭多语言译文上传弹窗">${ico('x')}</button>
+    </div>
+    <div class="dialog-body">
+      <div class="i18n-notice info">${ico('info')}<span>上传通过“下载翻译模板”得到并填写完成的文件。本入口只新增译文，已有译文和空白译文会自动跳过。</span></div>
+      <label class="import-upload-zone" for="wideTranslationFile">
+        <span class="import-upload-icon">${ico('upload')}</span>
+        <span class="import-upload-title">选择翻译数据文件</span>
+        <span class="import-upload-meta">支持 .xlsx、.xls，表头必须与下载模板一致</span>
+        <span class="import-file-name" id="wideTranslationFileName"></span>
+      </label>
+      <input type="file" id="wideTranslationFile" accept=".xlsx,.xls" style="display:none">
+      <div class="translation-import-summary" id="wideTranslationSummary"></div>
+    </div>
+    <div class="dialog-foot">
+      <button class="btn" id="wideTranslationCancel">返回多语言译文</button>
+      <button class="btn primary" id="confirmWideTranslation" disabled>确认导入</button>
+    </div>`,'wide',()=>openLanguages(t.code));
+  const back=()=>{closeModal();openLanguages(t.code)};
+  $('wideTranslationClose').onclick=back;
+  $('wideTranslationCancel').onclick=back;
+  $('wideTranslationFile').onchange=async event=>{
+    const file=event.target.files?.[0];
+    if(!file)return;
+    validatedImport=null;
+    $('confirmWideTranslation').disabled=true;
+    $('wideTranslationFileName').innerHTML=`${ico('check')} ${esc(file.name)}`;
+    $('wideTranslationFileName').classList.add('show');
+    const summary=$('wideTranslationSummary');
+    summary.className='translation-import-summary show';
+    summary.innerHTML='<b>正在读取并校验文件...</b>';
+    try{
+      if(!window.XLSX)throw new Error('Excel 解析组件未加载');
+      const wb=XLSX.read(await file.arrayBuffer(),{type:'array'});
+      if(!wb.Sheets['翻译数据'])throw new Error('文件中缺少“翻译数据”工作表');
+      const matrix=XLSX.utils.sheet_to_json(wb.Sheets['翻译数据'],{header:1,defval:''});
+      if(!matrix.length)throw new Error('翻译数据为空');
+      const headers=matrix[0].map(v=>String(v||'').trim());
+      const missing=WIDE_TRANSLATION_HEADERS.filter(name=>!headers.includes(name));
+      if(missing.length)throw new Error(`缺少必填列：${missing.join('、')}`);
+      const errors=[];
+      const operations=[];
+      const seen=new Set();
+      let existing=0;
+      let blank=0;
+      matrix.slice(1).forEach((values,index)=>{
+        const rowNo=index+2;
+        const row={};
+        headers.forEach((name,i)=>row[name]=String(values[i]??'').trim());
+        if(!Object.values(row).some(Boolean))return;
+        const language=languageByName.get(row['翻译语言']);
+        const standardId=row['检查标准ID'];
+        const itemId=row['检查项ID'];
+        const groupId=row['分组ID'];
+        const objectType=standardId?'检查标准':itemId?'检查项':groupId?'分组':'检查类型';
+        const objectId=standardId||itemId||groupId||row['检查类型ID'];
+        const group=groupId?groupByCode.get(groupId):null;
+        const item=itemId?itemByCode.get(itemId):null;
+        if(!language)errors.push(`第 ${rowNo} 行：翻译语言无效`);
+        if(!row['检查类型ID']||row['检查类型ID']!==t.code)errors.push(`第 ${rowNo} 行：检查类型ID与当前页面不一致`);
+        if(groupId&&!group)errors.push(`第 ${rowNo} 行：分组ID不存在`);
+        if(itemId&&!item)errors.push(`第 ${rowNo} 行：检查项ID不存在`);
+        if(item&&groupId&&item.groupCode!==groupId)errors.push(`第 ${rowNo} 行：检查项不属于所填分组`);
+        if(standardId){
+          if(!item)errors.push(`第 ${rowNo} 行：检查标准缺少有效检查项ID`);
+          if(item&&standardId!=='ST'+item.itemCode.slice(2))errors.push(`第 ${rowNo} 行：检查标准不属于所填检查项`);
+        }
+        if(objectType!=='检查标准'&&row['检查标准'])errors.push(`第 ${rowNo} 行：非检查标准行不能填写检查标准正文`);
+        const targetText=objectType==='检查类型'?row['检查类型译文']:
+          objectType==='分组'?row['分组译文']:
+          objectType==='检查项'?row['检查项译文']:row['检查标准译文'];
+        if(!targetText){blank+=1;return;}
+        if(!language)return;
+        const unitRow={objectType,objectId,groupId,itemId,standardId};
+        const current=currentTranslationForUnit(t,unitRow,language.code);
+        if(current){existing+=1;return;}
+        const key=`${objectType}|${objectId}|${language.code}`;
+        if(seen.has(key))errors.push(`第 ${rowNo} 行：同一对象和语言重复`);
+        seen.add(key);
+        operations.push({objectType,objectCode:objectId,groupId,itemId,standardId,languageCode:language.code,targetText});
+      });
+      if(!operations.length&&!errors.length)errors.push('没有找到可新增的译文');
+      if(errors.length){
+        summary.className='translation-import-summary show error';
+        summary.innerHTML=`<b>校验失败 ${errors.length} 项</b><ul class="validation-list">${errors.slice(0,20).map(e=>`<li>${esc(e)}</li>`).join('')}</ul>${errors.length>20?'<div>仅展示前 20 项，请修正后重新上传。</div>':''}`;
+        return;
+      }
+      validatedImport={operations,existing,blank};
+      const languageCount=new Set(operations.map(op=>op.languageCode)).size;
+      summary.className='translation-import-summary show';
+      summary.innerHTML=`<b>校验通过</b><br>可新增 ${operations.length} 条，已有译文跳过 ${existing} 条，空白跳过 ${blank} 条，覆盖 ${languageCount} 种语言。`;
+      $('confirmWideTranslation').disabled=false;
+    }catch(error){
+      summary.className='translation-import-summary show error';
+      summary.innerHTML=`<b>文件读取失败</b><br>${esc(error.message||'无法读取翻译文件')}`;
+    }
+  };
+  $('confirmWideTranslation').onclick=()=>{
+    if(!validatedImport)return;
+    t.typeTrans=t.typeTrans||{};
+    t.groupTrans=t.groupTrans||{};
+    t.itemTrans=t.itemTrans||{};
+    validatedImport.operations.forEach(op=>{
+      t.groupTrans[op.languageCode]=t.groupTrans[op.languageCode]||{};
+      t.itemTrans[op.languageCode]=t.itemTrans[op.languageCode]||{};
+      if(op.objectType==='检查类型'){
+        t.typeTrans[op.languageCode]=op.targetText;
+        return;
+      }
+      if(op.objectType==='分组'){
+        t.groupTrans[op.languageCode][op.objectCode]=op.targetText;
+        typeItems.filter(it=>it.groupCode===op.objectCode).forEach(it=>{
+          t.itemTrans[op.languageCode][it.itemCode]=t.itemTrans[op.languageCode][it.itemCode]||{group:'',item:'',standard:''};
+          t.itemTrans[op.languageCode][it.itemCode].group=op.targetText;
+        });
+        return;
+      }
+      const itemCode=op.objectType==='检查项'?op.objectCode:
+        typeItems.find(it=>'ST'+it.itemCode.slice(2)===op.objectCode)?.itemCode||'';
+      if(!itemCode)return;
+      t.itemTrans[op.languageCode][itemCode]=t.itemTrans[op.languageCode][itemCode]||{group:'',item:'',standard:''};
+      if(op.objectType==='检查项')t.itemTrans[op.languageCode][itemCode].item=op.targetText;
+      if(op.objectType==='检查标准')t.itemTrans[op.languageCode][itemCode].standard=op.targetText;
+    });
+    addLog('导入','翻译数据',t.code,`新增多语言译文 ${validatedImport.operations.length} 条`,'语言管理');
+    closeModal();
+    openLanguages(t.code);
+    toast(`多语言译文导入成功：新增 ${validatedImport.operations.length} 条`);
   };
 }
 
@@ -2190,10 +2831,12 @@ function openLanguages(typeCode=''){
   };
   const coverage=targets.map(lang=>{
     const complete=completedLangs.includes(lang.code);
+    const stats=translationBatchStats(currentType.code,lang.code);
+    const percent=stats.total?Math.round(stats.existing/stats.total*100):0;
     return `<div class="i18n-coverage-row">
       <span class="i18n-coverage-name">${esc(lang.name)}</span>
-      <span class="i18n-bar"><i style="width:${complete?100:0}%;background:${complete?'var(--green)':'#E3E5E9'}"></i></span>
-      <span class="badge ${complete?'ok':'off'}">${complete?`已翻译 ${flat.length} 条`:'未翻译'}</span>
+      <span class="i18n-bar"><i style="width:${percent}%;background:${complete?'var(--green)':'#F4B740'}"></i></span>
+      <span class="badge ${complete?'ok':'off'}">${stats.existing?`已翻译 ${stats.existing} / ${stats.total} 条`:'未翻译'}</span>
     </div>`;
   }).join('');
   const buildLanguageNotice=()=>{
@@ -2203,6 +2846,10 @@ function openLanguages(typeCode=''){
         ?'按“源语言文案 → 目标语言译文”逐条对照，可编辑目标语言的分组、检查项和检查标准。'
         :'该语言<b>暂无译文</b>。译文不做自动回退，APP 端缺失时按未翻译处理，避免误展示中文原文。'}</span>
     </div>`;
+  };
+  const renderBatchActions=()=>{
+    return `<button class="btn" id="enterpriseDownloadTranslation"><span class="icon" data-icon="download"></span>下载翻译模板</button>
+      <button class="btn" id="enterpriseUploadTranslation"><span class="icon" data-icon="upload"></span>上传译文</button>`;
   };
   showDrawer(`
     <div class="dialog-head"><div class="dialog-title">多语言译文</div>
@@ -2214,7 +2861,7 @@ function openLanguages(typeCode=''){
     <div class="dialog-body">
       <div class="i18n-tabs" id="enterpriseLangTabs">${targets.map(lang=>`<button class="i18n-tab${lang.code===enterpriseI18nLang?' on':''}" data-lang="${lang.code}">${esc(lang.name)}${completedLangs.includes(lang.code)?'':' <span class="badge off">缺</span>'}</button>`).join('')}</div>
       <div id="enterpriseLanguageNotice">${buildLanguageNotice()}</div>
-      <div class="i18n-notice warn">${ico('warn')}<span>当前页面已覆盖<b>手工编辑译文、导出翻译数据和导入译文</b>；导入时按“新增/更新”校验四类业务对象ID、目标语言和源文案版本，翻译审核状态流转由生产接口实现。</span></div>
+      <div class="i18n-notice warn">${ico('warn')}<span>“下载翻译模板”会一次导出全部目标语言，已存在的译文会带出，缺失译文留空。<b>上传只新增译文，不覆盖已有译文。</b>单条或少量修改请直接在页面编辑。</span></div>
       <div class="i18n-type-pair" id="enterpriseTypeTranslation">${buildTypePair()}</div>
       <div class="i18n-subsection">
         <div class="i18n-section-head"><b>分组与检查项译文</b><span>按“分组 → 检查项”层级连续维护，检查项缩进显示。</span></div>
@@ -2224,14 +2871,15 @@ function openLanguages(typeCode=''){
     </div>
     <div class="dialog-foot">
       <div class="i18n-drawer-actions">
-        <button class="btn" id="enterpriseExportTranslation"><span class="icon" data-icon="download"></span>导出翻译数据</button>
-        <button class="btn" id="enterpriseImportTranslation"><span class="icon" data-icon="upload"></span>导入译文</button>
+        <div class="i18n-batch-actions" id="enterpriseBatchActions">${renderBatchActions()}</div>
+        <div class="i18n-batch-hint">翻译模板按“翻译语言”逐行识别目标语言，一份文件可包含多种语言。</div>
       </div>
       <button class="btn" data-close>关闭</button>
     </div>`,'i18n-drawer');
   const bind=()=>{
-    $('enterpriseExportTranslation').onclick=()=>exportTranslationData(currentType.code);
-    $('enterpriseImportTranslation').onclick=()=>openTranslationImport(currentType.code);
+    document.querySelectorAll('[data-icon]').forEach(el=>el.innerHTML=ico(el.dataset.icon));
+    $('enterpriseDownloadTranslation').onclick=()=>downloadWideTranslationTemplate(currentType.code);
+    $('enterpriseUploadTranslation').onclick=()=>openWideTranslationImport(currentType.code);
     $('enterpriseLangTabs').querySelectorAll('[data-lang]').forEach(btn=>btn.onclick=()=>{
       enterpriseI18nLang=btn.dataset.lang;
       $('enterpriseLangTabs').querySelectorAll('[data-lang]').forEach(tab=>tab.classList.toggle('on',tab.dataset.lang===enterpriseI18nLang));
