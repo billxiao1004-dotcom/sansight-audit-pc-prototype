@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SanVIST 企业检查项管理原型</title>
 <script src="../../../shared/product-groups.js"></script>
+<script src="vendor/jszip.min.js"></script>
 <script src="vendor/xlsx.full.min.js"></script>
 <style>
   :root{
@@ -947,101 +948,114 @@ function translationRowsByType(typeCode){
   const typeItems=items.filter(it=>it.ct===t.code);
   const typeGroups=groups.filter(g=>g.ct===t.code);
   const rows=[];
-  targetLanguages.forEach(lang=>{
-    rows.push({
+  const rowBase=(lang,data)=>{
+    const targetText=data.targetText||'';
+    return {
+      operationType:targetText?'更新':'新增',
       productGroupId:t.productGroupId,
       productGroupName:t.productGroupName,
+      checkTypeId:t.code,
       checkTypeName:t.name,
-      objectType:'检查类型',
-      objectCode:t.code,
-      groupName:'',
-      itemName:'',
+      groupId:data.groupId||'',
+      groupName:data.groupName||'',
+      itemId:data.itemId||'',
+      itemName:data.itemName||'',
+      standardId:data.standardId||'',
       sourceLanguage:t.sourceLanguage||'简体中文',
-      sourceText:t.name,
+      sourceText:data.sourceText,
+      targetLanguageCode:lang.code,
       targetLanguage:lang.name,
-      targetText:t.typeTrans?.[lang.code]||'',
+      targetText,
       sourceVersion:'v1'
-    });
+    };
+  };
+  targetLanguages.forEach(lang=>{
+    rows.push(rowBase(lang,{
+      sourceText:t.name,
+      targetText:t.typeTrans?.[lang.code]||''
+    }));
     typeGroups.forEach(g=>{
       const groupItems=typeItems.filter(it=>it.groupCode===g.groupCode);
       const firstItem=groupItems[0];
-      rows.push({
-        productGroupId:t.productGroupId,
-        productGroupName:t.productGroupName,
-        checkTypeName:t.name,
-        objectType:'分组',
-        objectCode:g.groupCode,
+      rows.push(rowBase(lang,{
         groupName:g.group,
-        itemName:'',
-        sourceLanguage:t.sourceLanguage||'简体中文',
+        groupId:g.groupCode,
         sourceText:g.group,
-        targetLanguage:lang.name,
         targetText:t.groupTrans?.[lang.code]?.[g.groupCode]||(
           firstItem?(t.itemTrans?.[lang.code]?.[firstItem.itemCode]?.group||''):''
-        ),
-        sourceVersion:'v1'
-      });
+        )
+      }));
     });
     typeItems.forEach(it=>{
       const translated=t.itemTrans?.[lang.code]?.[it.itemCode]||{};
-      rows.push({
-        productGroupId:t.productGroupId,
-        productGroupName:t.productGroupName,
-        checkTypeName:t.name,
-        objectType:'检查项',
-        objectCode:it.itemCode,
+      rows.push(rowBase(lang,{
+        groupId:it.groupCode,
         groupName:it.group,
+        itemId:it.itemCode,
         itemName:it.name,
-        sourceLanguage:t.sourceLanguage||'简体中文',
         sourceText:it.name,
-        targetLanguage:lang.name,
-        targetText:translated.item||'',
-        sourceVersion:'v1'
-      });
-      rows.push({
-        productGroupId:t.productGroupId,
-        productGroupName:t.productGroupName,
-        checkTypeName:t.name,
-        objectType:'检查标准',
-        objectCode:'ST'+it.itemCode.slice(2),
+        targetText:translated.item||''
+      }));
+      rows.push(rowBase(lang,{
+        groupId:it.groupCode,
         groupName:it.group,
+        itemId:it.itemCode,
         itemName:it.name,
-        sourceLanguage:t.sourceLanguage||'简体中文',
+        standardId:'ST'+it.itemCode.slice(2),
         sourceText:it.standard,
-        targetLanguage:lang.name,
-        targetText:translated.standard||'',
-        sourceVersion:'v1'
-      });
+        targetText:translated.standard||''
+      }));
     });
   });
   return {type:t,rows};
 }
 
-function exportTranslationData(typeCode){
+async function exportTranslationData(typeCode){
   const {type:t,rows}=translationRowsByType(typeCode);
   if(!t)return toast('请从检查类型进入多语言译文');
-  const headers=['产品组ID','产品组','检查类型','对象类型','对象编码','分组名称','检查项名称','源语言','源文案','目标语言','译文','源文案版本'];
+  const headers=['操作类型','产品组ID','产品组名称','检查类型ID','检查类型名称','分组ID','分组名称','检查项ID','检查项名称','检查标准ID','源语言','源文案','目标语言代码','目标语言','译文','源文案版本'];
   const data=rows.map(row=>[
-    row.productGroupId,row.productGroupName,row.checkTypeName,row.objectType,row.objectCode,
-    row.groupName,row.itemName,row.sourceLanguage,row.sourceText,row.targetLanguage,row.targetText,row.sourceVersion
+    row.operationType,row.productGroupId,row.productGroupName,row.checkTypeId,row.checkTypeName,
+    row.groupId,row.groupName,row.itemId,row.itemName,row.standardId,row.sourceLanguage,row.sourceText,
+    row.targetLanguageCode,row.targetLanguage,row.targetText,row.sourceVersion
   ]);
-  const filename=`SanVIST_企业检查项翻译数据_${String(t.name).replace(/[\\/:*?"<>|]/g,'_')}.xlsx`;
+  const filename=`SanVIST_企业检查项多语言翻译数据_${String(t.name).replace(/[\\/:*?"<>|]/g,'_')}.xlsx`;
   if(window.XLSX){
     const wb=XLSX.utils.book_new();
     const ws=XLSX.utils.aoa_to_sheet([headers,...data]);
-    ws['!cols']=[12,16,16,12,18,18,20,14,48,14,48,14].map(w=>({wch:w}));
+    ws['!cols']=[12,11,17,15,17,13,17,15,19,15,14,48,15,15,48,15].map(w=>({wch:w}));
+    ws['!autofilter']={ref:`A1:P${rows.length+1}`};
     const instructions=XLSX.utils.aoa_to_sheet([
       ['字段','填写要求'],
-      ['对象编码','只读，用于回传匹配，请勿修改'],
-      ['源语言 / 源文案 / 源文案版本','只读，用于校验导出的源文案是否已变化'],
-      ['目标语言','请填写语言全称，如“英语”“印尼语”'],
-      ['译文','仅填写当前目标语言译文；可只填写需要更新的行'],
-      ['导入规则','任意一行校验失败时整批阻断，不写入部分译文']
+      ['操作类型','下拉选择“新增”或“更新”。“新增”表示创建一条译文记录，“更新”表示覆盖已有译文记录。'],
+      ['产品组ID / 检查类型ID','由系统导出，用于识别对应检查类型，请勿修改。'],
+      ['分组ID / 检查项ID / 检查标准ID','按对象层级填写。检查类型行只填检查类型ID；分组行增加分组ID；检查项行增加检查项ID；检查标准行增加检查标准ID。'],
+      ['源语言 / 源文案 / 源文案版本','由系统导出，用于识别原文并校验源文案是否发生变化，请勿修改。'],
+      ['目标语言代码 / 目标语言','由系统导出，用于识别目标语言，请勿修改。'],
+      ['译文','填写目标语言译文。空白行不会导入。'],
+      ['新增说明','“新增”只插入译文记录，不会新建检查类型、分组、检查项或检查标准；所填ID对应的业务对象必须已存在。'],
+      ['导入规则','任意一行校验失败时整批阻断，不写入部分译文。源语言与分析中的目标语言不能相同。']
     ]);
-    instructions['!cols']=[{wch:24},{wch:70}];
+    instructions['!cols']=[{wch:34},{wch:96}];
     XLSX.utils.book_append_sheet(wb,ws,'翻译数据');
     XLSX.utils.book_append_sheet(wb,instructions,'填写说明');
-    XLSX.writeFile(wb,filename,{compression:true});
+    if(window.JSZip){
+      const xlsxBytes=XLSX.write(wb,{bookType:'xlsx',type:'array',compression:true});
+      const zip=await JSZip.loadAsync(xlsxBytes);
+      const sheetPath='xl/worksheets/sheet1.xml';
+      let sheetXml=await zip.file(sheetPath).async('string');
+      const validation='<dataValidations count="1"><dataValidation type="list" allowBlank="1" showInputMessage="1" showErrorMessage="1" errorTitle="操作类型无效" error="请选择新增或更新。" sqref="A2:A'+(rows.length+1)+'"><formula1>&quot;新增,更新&quot;</formula1></dataValidation></dataValidations>';
+      sheetXml=sheetXml.replace('</worksheet>',validation+'</worksheet>');
+      zip.file(sheetPath,sheetXml);
+      const patched=await zip.generateAsync({type:'blob',compression:'DEFLATE'});
+      const link=document.createElement('a');
+      link.href=URL.createObjectURL(patched);
+      link.download=filename;
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    }else{
+      XLSX.writeFile(wb,filename,{compression:true});
+    }
   }else{
     downloadCsv(filename.replace(/\.xlsx$/,'.csv'),[headers,...data]);
   }
@@ -1058,6 +1072,8 @@ function openTranslationImport(typeCode){
   const itemCodes=new Set(typeItems.map(it=>it.itemCode));
   const standardCodes=new Set(typeItems.map(it=>'ST'+it.itemCode.slice(2)));
   const standardToItemCode=new Map(typeItems.map(it=>['ST'+it.itemCode.slice(2),it.itemCode]));
+  const groupByCode=new Map(typeGroups.map(g=>[g.groupCode,g]));
+  const itemByCode=new Map(typeItems.map(it=>[it.itemCode,it]));
   const sourceLanguageCode=SOURCE_LANGUAGE_CODE_BY_NAME[t.sourceLanguage||'简体中文'];
   const languageByName=new Map(languageState.filter(x=>!x.role).map(x=>[x.name,x]));
   const languageByCode=new Map(languageState.filter(x=>!x.role).map(x=>[x.code,x]));
@@ -1069,7 +1085,7 @@ function openTranslationImport(typeCode){
       <button class="close" id="translationImportClose">${ico('x')}</button>
     </div>
     <div class="dialog-body">
-      <div class="i18n-notice info">${ico('info')}<span>请上传通过“导出翻译数据”得到并填写完成的文件。系统会校验检查类型、对象编码、目标语言和源文案版本；任意一行失败时整批阻断。</span></div>
+      <div class="i18n-notice info">${ico('info')}<span>请上传通过“导出翻译数据”得到并填写完成的文件。系统会校验操作类型、四类业务对象ID、目标语言、源文案和源文案版本；任意一行失败时整批阻断。</span></div>
       <label class="import-upload-zone" id="translationUploadZone" for="translationFile">
         <span class="import-upload-icon">${ico('upload')}</span>
         <span class="import-upload-title">选择译文文件</span>
@@ -1105,10 +1121,9 @@ function openTranslationImport(typeCode){
       const matrix=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{header:1,defval:''});
       if(!matrix.length)throw new Error('翻译数据为空');
       const headers=matrix[0].map(v=>String(v||'').trim());
-      const required=['产品组ID','检查类型','对象类型','对象编码','源语言','源文案','目标语言','译文','源文案版本'];
+      const required=['操作类型','产品组ID','产品组名称','检查类型ID','检查类型名称','分组ID','分组名称','检查项ID','检查项名称','检查标准ID','源语言','源文案','目标语言代码','目标语言','译文','源文案版本'];
       const missing=required.filter(name=>!headers.includes(name));
       if(missing.length)throw new Error(`缺少必填列：${missing.join('、')}`);
-      const at=name=>headers.indexOf(name);
       const errors=[];
       const operations=[];
       const seen=new Set();
@@ -1117,29 +1132,83 @@ function openTranslationImport(typeCode){
         const row={};
         headers.forEach((name,i)=>row[name]=String(values[i]??'').trim());
         if(!Object.values(row).some(Boolean))return;
-        const objectType=row['对象类型'];
-        const objectCode=row['对象编码'];
+        const operationType=row['操作类型'];
+        const productGroupId=row['产品组ID'];
+        const productGroupName=row['产品组名称'];
+        const checkTypeId=row['检查类型ID'];
+        const checkTypeName=row['检查类型名称'];
+        const groupId=row['分组ID'];
+        const groupName=row['分组名称'];
+        const itemId=row['检查项ID'];
+        const itemName=row['检查项名称'];
+        const standardId=row['检查标准ID'];
+        const targetLanguageCode=row['目标语言代码'];
         const targetLanguageName=row['目标语言'];
         const targetText=row['译文'];
         const sourceVersion=row['源文案版本'];
-        const language=languageByName.get(targetLanguageName)||languageByCode.get(targetLanguageName);
-        if(row['产品组ID']&&row['产品组ID']!==String(t.productGroupId))errors.push(`第 ${rowNo} 行：产品组与当前检查类型不一致`);
-        if(row['检查类型']&&row['检查类型']!==t.name)errors.push(`第 ${rowNo} 行：检查类型与当前页面不一致`);
-        if(!['检查类型','分组','检查项','检查标准'].includes(objectType))errors.push(`第 ${rowNo} 行：对象类型无效`);
-        if(objectType==='检查类型'&&objectCode!==t.code)errors.push(`第 ${rowNo} 行：检查类型编码不存在`);
-        if(objectType==='分组'&&!groupCodes.has(objectCode))errors.push(`第 ${rowNo} 行：分组编码不存在`);
-        if(objectType==='检查项'&&!itemCodes.has(objectCode))errors.push(`第 ${rowNo} 行：检查项编码不存在`);
-        if(objectType==='检查标准'&&!standardCodes.has(objectCode))errors.push(`第 ${rowNo} 行：检查标准编码不存在`);
-        if(!language)errors.push(`第 ${rowNo} 行：目标语言无效`);
+        const language=languageByCode.get(targetLanguageCode)||languageByName.get(targetLanguageName);
+        const group=groupId?groupByCode.get(groupId):null;
+        const item=itemId?itemByCode.get(itemId):null;
+        let objectType='';
+        let objectCode='';
+        if(!['新增','更新'].includes(operationType))errors.push(`第 ${rowNo} 行：操作类型必须选择“新增”或“更新”`);
+        if(!productGroupId||productGroupId!==String(t.productGroupId))errors.push(`第 ${rowNo} 行：产品组ID与当前检查类型不一致`);
+        if(productGroupName&&productGroupName!==t.productGroupName)errors.push(`第 ${rowNo} 行：产品组名称与当前检查类型不一致`);
+        if(!checkTypeId||checkTypeId!==t.code)errors.push(`第 ${rowNo} 行：检查类型ID不存在或与当前页面不一致`);
+        if(checkTypeName&&checkTypeName!==t.name)errors.push(`第 ${rowNo} 行：检查类型名称与当前页面不一致`);
+        if(groupId&&!group)errors.push(`第 ${rowNo} 行：分组ID不存在`);
+        if(itemId&&!item)errors.push(`第 ${rowNo} 行：检查项ID不存在`);
+        if(item&&groupId&&item.groupCode!==groupId)errors.push(`第 ${rowNo} 行：检查项不属于所填分组`);
+        if(groupName&&group&&groupName!==group.group)errors.push(`第 ${rowNo} 行：分组名称与分组ID不一致`);
+        if(itemName&&item&&itemName!==item.name)errors.push(`第 ${rowNo} 行：检查项名称与检查项ID不一致`);
+        if(groupId&&!itemId&&standardId)errors.push(`第 ${rowNo} 行：检查标准必须同时填写检查项ID`);
+        if(standardId){
+          if(!item)errors.push(`第 ${rowNo} 行：检查标准缺少有效检查项ID`);
+          if(!standardCodes.has(standardId))errors.push(`第 ${rowNo} 行：检查标准ID不存在`);
+          if(item&&standardId!=='ST'+item.itemCode.slice(2))errors.push(`第 ${rowNo} 行：检查标准不属于所填检查项`);
+          objectType='检查标准';
+          objectCode=standardId;
+        }else if(itemId){
+          objectType='检查项';
+          objectCode=itemId;
+        }else if(groupId){
+          objectType='分组';
+          objectCode=groupId;
+        }else if(checkTypeId){
+          objectType='检查类型';
+          objectCode=checkTypeId;
+        }
+        if(!objectType)errors.push(`第 ${rowNo} 行：无法根据业务对象ID识别翻译层级`);
+        if(!language)errors.push(`第 ${rowNo} 行：目标语言代码或名称无效`);
+        if(language&&targetLanguageCode&&language.code!==targetLanguageCode)errors.push(`第 ${rowNo} 行：目标语言代码与目标语言名称不一致`);
+        if(language&&targetLanguageName&&language.name!==targetLanguageName)errors.push(`第 ${rowNo} 行：目标语言名称与目标语言代码不一致`);
         if(language&&language.code===sourceLanguageCode)errors.push(`第 ${rowNo} 行：目标语言不能与源语言相同`);
         if(sourceVersion!=='v1')errors.push(`第 ${rowNo} 行：源文案版本已失效，请重新导出`);
-        if(!row['源语言']||!row['源文案'])errors.push(`第 ${rowNo} 行：源语言和源文案不能为空`);
+        if(row['源语言']!==(t.sourceLanguage||'简体中文'))errors.push(`第 ${rowNo} 行：源语言与当前检查类型不一致`);
+        if(!row['源文案'])errors.push(`第 ${rowNo} 行：源文案不能为空`);
+        const expectedSource=objectType==='检查类型'?t.name:
+          objectType==='分组'?group?.group:
+          objectType==='检查项'?item?.name:
+          objectType==='检查标准'?item?.standard:'';
+        if(expectedSource&&row['源文案']!==expectedSource)errors.push(`第 ${rowNo} 行：源文案已变化，请重新导出`);
         if(!targetText)return;
         if(language){
           const key=`${objectType}|${objectCode}|${language.code}`;
           if(seen.has(key))errors.push(`第 ${rowNo} 行：同一对象和语言存在重复译文`);
           seen.add(key);
-          operations.push({objectType,objectCode,languageCode:language.code,languageName:language.name,targetText});
+          let currentTranslation='';
+          if(objectType==='检查类型')currentTranslation=t.typeTrans?.[language.code]||'';
+          if(objectType==='分组'){
+            const firstItem=typeItems.find(it=>it.groupCode===groupId);
+            currentTranslation=t.groupTrans?.[language.code]?.[groupId]||(
+              firstItem?(t.itemTrans?.[language.code]?.[firstItem.itemCode]?.group||''):''
+            );
+          }
+          if(objectType==='检查项')currentTranslation=t.itemTrans?.[language.code]?.[itemId]?.item||'';
+          if(objectType==='检查标准')currentTranslation=t.itemTrans?.[language.code]?.[itemId]?.standard||'';
+          if(operationType==='新增'&&currentTranslation)errors.push(`第 ${rowNo} 行：该对象已有译文，请将操作类型改为“更新”`);
+          if(operationType==='更新'&&!currentTranslation)errors.push(`第 ${rowNo} 行：该对象暂无译文，请将操作类型改为“新增”`);
+          operations.push({operationType,objectType,objectCode,groupId,itemId,standardId,languageCode:language.code,languageName:language.name,targetText});
         }
       });
       if(!operations.length&&!errors.length)errors.push('没有找到可导入的译文，请填写“译文”列');
@@ -1149,9 +1218,11 @@ function openTranslationImport(typeCode){
         return;
       }
       const languageCount=new Set(operations.map(op=>op.languageCode)).size;
+      const newCount=operations.filter(op=>op.operationType==='新增').length;
+      const updateCount=operations.filter(op=>op.operationType==='更新').length;
       validatedImport={operations};
       summary.className='translation-import-summary show';
-      summary.innerHTML=`<b>校验通过</b><br>可导入 ${operations.length} 条译文，覆盖 ${languageCount} 种目标语言；检查类型、对象编码、语言和源文案版本均校验通过。`;
+      summary.innerHTML=`<b>校验通过</b><br>新增 ${newCount} 条，更新 ${updateCount} 条，覆盖 ${languageCount} 种目标语言；四类对象ID、语言和源文案版本均校验通过。`;
       $('confirmTranslationImport').disabled=false;
     }catch(error){
       summary.className='translation-import-summary show error';
@@ -1184,7 +1255,9 @@ function openTranslationImport(typeCode){
       if(op.objectType==='检查项')t.itemTrans[op.languageCode][itemCode].item=op.targetText;
       if(op.objectType==='检查标准')t.itemTrans[op.languageCode][itemCode].standard=op.targetText;
     });
-    addLog('导入','翻译数据',t.code,`导入“${t.name}”译文 ${validatedImport.operations.length} 条`,'语言管理');
+    const newCount=validatedImport.operations.filter(op=>op.operationType==='新增').length;
+    const updateCount=validatedImport.operations.filter(op=>op.operationType==='更新').length;
+    addLog('导入','翻译数据',t.code,`导入“${t.name}”译文：新增 ${newCount} 条，更新 ${updateCount} 条`,'语言管理');
     closeModal();
     openLanguages(t.code);
     toast(`译文导入成功：${validatedImport.operations.length} 条`);
@@ -2141,7 +2214,7 @@ function openLanguages(typeCode=''){
     <div class="dialog-body">
       <div class="i18n-tabs" id="enterpriseLangTabs">${targets.map(lang=>`<button class="i18n-tab${lang.code===enterpriseI18nLang?' on':''}" data-lang="${lang.code}">${esc(lang.name)}${completedLangs.includes(lang.code)?'':' <span class="badge off">缺</span>'}</button>`).join('')}</div>
       <div id="enterpriseLanguageNotice">${buildLanguageNotice()}</div>
-      <div class="i18n-notice warn">${ico('warn')}<span>当前页面已覆盖<b>手工编辑译文、导出翻译数据和导入译文</b>；导入时会校验对象编码、目标语言和源文案版本，翻译审核状态流转由生产接口实现。</span></div>
+      <div class="i18n-notice warn">${ico('warn')}<span>当前页面已覆盖<b>手工编辑译文、导出翻译数据和导入译文</b>；导入时按“新增/更新”校验四类业务对象ID、目标语言和源文案版本，翻译审核状态流转由生产接口实现。</span></div>
       <div class="i18n-type-pair" id="enterpriseTypeTranslation">${buildTypePair()}</div>
       <div class="i18n-subsection">
         <div class="i18n-section-head"><b>分组与检查项译文</b><span>按“分组 → 检查项”层级连续维护，检查项缩进显示。</span></div>
