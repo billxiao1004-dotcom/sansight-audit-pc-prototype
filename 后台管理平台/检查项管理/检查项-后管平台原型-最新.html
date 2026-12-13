@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SanVIST 后管平台 · 检查项管理原型</title>
+<link rel="icon" href="data:,">
 <script src="../../shared/product-groups.js"></script>
 <style>
 *{box-sizing:border-box}
@@ -2356,6 +2357,7 @@ function enableItem(t, g, it){
 
 /* ---- 多语言译文 ---- */
 let I18N_LANG = 'en';
+const I18N_WIDE_HEADERS = ['翻译语言','源语言','产品组ID','产品组名称','检查类型ID','检查类型名称','检查类型译文','分组ID','分组名称','分组译文','检查项ID','检查项名称','检查项译文','检查标准ID','检查标准','检查标准译文'];
 function openI18N(t, bu){
   const flat = [];
   for (const g of t.groups) for (const it of g.items) flat.push({g, it});
@@ -2392,6 +2394,175 @@ function openI18N(t, bu){
       + '<span class="bar" style="flex:1"><i style="width:' + pct + '%;background:' + (has ? 'var(--ok)' : '#e3e5e9') + '"></i></span>'
       + '<span class="tag ' + (has ? 'on' : 'warn') + '">' + (has ? '已翻译 ' + flat.length + ' 条' : '未翻译') + '</span></div>';
   }).join('');
+
+  const currentUnitTranslation = (code, objectType, objectId) => {
+    if (objectType === '检查类型') return (t.typeTrans && t.typeTrans[code]) || '';
+    if (objectType === '分组') {
+      const group = t.groups.find(g => g.gpCode === objectId);
+      return group ? groupTranslated(group, code) : '';
+    }
+    const entry = flat.find(f => f.it.itCode === objectId || f.it.stCode === objectId);
+    if (!entry) return '';
+    const row = transMap(code)[entry.it.itCode] || {};
+    return objectType === '检查项' ? (row.item || '') : (row.standard || '');
+  };
+
+  const buildWideRows = () => {
+    const rows = [];
+    targetLangList.forEach(([code, name]) => {
+      const trans = transMap(code);
+      rows.push([name, t.sourceLanguage || '简体中文', t.deviceGroup, t.deviceType, t.ctCode, t.name, (t.typeTrans && t.typeTrans[code]) || '', '', '', '', '', '', '', '', '', '']);
+      t.groups.forEach(g => {
+        rows.push([name, t.sourceLanguage || '简体中文', t.deviceGroup, t.deviceType, t.ctCode, t.name, '', g.gpCode, g.name, groupTranslated(g, code), '', '', '', '', '', '']);
+        g.items.forEach(it => {
+          const row = trans[it.itCode] || {};
+          rows.push([name, t.sourceLanguage || '简体中文', t.deviceGroup, t.deviceType, t.ctCode, t.name, '', g.gpCode, g.name, '', it.itCode, it.name, row.item || '', '', '', '']);
+          rows.push([name, t.sourceLanguage || '简体中文', t.deviceGroup, t.deviceType, t.ctCode, t.name, '', g.gpCode, g.name, '', it.itCode, it.name, '', it.stCode, it.standard, row.standard || '']);
+        });
+      });
+    });
+    return rows;
+  };
+
+  const buildWideWorkbook = () => {
+    const rows = buildWideRows();
+    const ws = XLSX.utils.aoa_to_sheet([I18N_WIDE_HEADERS].concat(rows));
+    ws['!cols'] = [15,14,11,17,15,17,24,13,17,24,15,19,24,15,52,52].map(w => ({wch:w}));
+    ws['!autofilter'] = {ref:'A1:P' + (rows.length + 1)};
+    const guide = XLSX.utils.aoa_to_sheet([
+      ['项目','说明'],
+      ['导入模式','仅批量新增。每一行执行 INSERT，不做更新或覆盖。'],
+      ['语言范围','本文件可包含多种翻译语言；每一行通过 A 列“翻译语言”识别目标语言。'],
+      ['检查类型行','只填写“检查类型译文”，分组、检查项和检查标准字段留空。'],
+      ['分组行','填写分组ID、分组名称，并只填写“分组译文”。'],
+      ['检查项行','填写分组、检查项ID和名称，并只填写“检查项译文”。'],
+      ['检查标准行','填写完整父级ID、检查标准ID和正文，并只填写“检查标准译文”。'],
+      ['插入目标判断','按每行最深层非空ID判断：仅检查类型ID插入检查类型译文；含分组ID插入分组译文；含检查项ID插入检查项译文；含检查标准ID插入检查标准译文。'],
+      ['已有译文','文件中带出的已有译文会在导入时跳过，不覆盖、不重复插入。'],
+      ['空白译文','译文为空的行跳过。'],
+      ['重复校验','同一“翻译对象 + 翻译语言”在文件中只能出现一次。'],
+      ['失败处理','任意一行校验失败时整批回滚。'],
+      ['只读字段','产品组、检查类型、分组、检查项、检查标准及其ID和原文由系统导出，请勿修改。'],
+      ['小批量修改','本模板不支持更新；单条或少量译文调整请在页面中编辑。']
+    ]);
+    guide['!cols'] = [{wch:30},{wch:100}];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,ws,'翻译数据');
+    XLSX.utils.book_append_sheet(wb,guide,'填写说明');
+    return {wb, rows};
+  };
+
+  const downloadI18NTemplate = () => {
+    if (typeof XLSX === 'undefined') return toast('Excel 导出组件未加载，请刷新页面后重试');
+    const {wb, rows} = buildWideWorkbook();
+    XLSX.writeFile(wb,'SanVIST_企业检查项多语言翻译数据_' + t.name + '.xlsx',{compression:true});
+    addLog('导出','翻译数据',t.ctCode,'导出 ' + rows.length + ' 行多语言翻译模板');
+    toast('已导出 ' + rows.length + ' 行多语言翻译模板');
+  };
+
+  const openI18NUpload = () => {
+    let validated = null;
+    openModal('<div class="dhd"><h3>上传多语言译文</h3><span class="tag info">检查类型：' + esc(t.name) + '</span><button class="x" data-close>' + icon('x') + '</button></div>'
+      + '<div class="dbd"><div class="notice i" style="margin-bottom:12px">' + icon('warn')
+      + '<span>上传通过“下载翻译模板”得到并填写完成的文件。本入口只新增译文，已有译文和空白译文自动跳过。</span></div>'
+      + '<label class="drop" for="i18nWideFile" style="display:block;text-align:center;cursor:pointer"><div style="font-size:14px;color:var(--text2);margin-bottom:6px">选择翻译数据文件</div><div class="mut" style="font-size:12px">支持 .xlsx、.xls，表头必须与下载模板一致</div><div id="i18nWideName" class="mut" style="margin-top:8px"></div></label>'
+      + '<input type="file" id="i18nWideFile" accept=".xlsx,.xls" style="display:none">'
+      + '<div class="notice" id="i18nWideSummary" style="display:none;margin-top:12px"></div></div>'
+      + '<div class="dft"><button class="btn" data-close>取消</button><button class="btn pri" id="i18nWideConfirm" disabled>确认导入</button></div>', false, () => openI18N(t, bu));
+    $('#i18nWideFile').onchange = async event => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      validated = null;
+      $('#i18nWideConfirm').disabled = true;
+      $('#i18nWideName').textContent = file.name;
+      const summary = $('#i18nWideSummary');
+      summary.style.display = 'block';
+      summary.className = 'notice i';
+      summary.innerHTML = '<span><b>正在读取并校验文件...</b></span>';
+      try {
+        const wb = XLSX.read(await file.arrayBuffer(),{type:'array'});
+        if (!wb.Sheets['翻译数据']) throw new Error('文件中缺少“翻译数据”工作表');
+        const matrix = XLSX.utils.sheet_to_json(wb.Sheets['翻译数据'],{header:1,defval:''});
+        const headers = (matrix[0] || []).map(v => String(v || '').trim());
+        const missing = I18N_WIDE_HEADERS.filter(name => headers.indexOf(name) < 0);
+        if (missing.length) throw new Error('缺少必填列：' + missing.join('、'));
+        const errors = [], operations = [], seen = new Set();
+        let existing = 0, blank = 0;
+        matrix.slice(1).forEach((values,index) => {
+          const rowNo = index + 2, row = {};
+          headers.forEach((name,i) => row[name] = String(values[i] == null ? '' : values[i]).trim());
+          if (!Object.values(row).some(Boolean)) return;
+          const lang = targetLangList.find(item => item[1] === row['翻译语言']);
+          const standardId = row['检查标准ID'], itemId = row['检查项ID'], groupId = row['分组ID'];
+          const objectType = standardId ? '检查标准' : itemId ? '检查项' : groupId ? '分组' : '检查类型';
+          const objectId = standardId || itemId || groupId || row['检查类型ID'];
+          const group = groupId ? t.groups.find(g => g.gpCode === groupId) : null;
+          const item = itemId ? flat.find(f => f.it.itCode === itemId) : null;
+          if (!lang) errors.push('第 ' + rowNo + ' 行：翻译语言无效');
+          if (row['检查类型ID'] !== t.ctCode) errors.push('第 ' + rowNo + ' 行：检查类型ID与当前页面不一致');
+          if (groupId && !group) errors.push('第 ' + rowNo + ' 行：分组ID不存在');
+          if (itemId && !item) errors.push('第 ' + rowNo + ' 行：检查项ID不存在');
+          if (item && groupId && item.g.gpCode !== groupId) errors.push('第 ' + rowNo + ' 行：检查项不属于所填分组');
+          if (standardId && (!item || item.it.stCode !== standardId)) errors.push('第 ' + rowNo + ' 行：检查标准不属于所填检查项');
+          if (objectType !== '检查标准' && row['检查标准']) errors.push('第 ' + rowNo + ' 行：非检查标准行不能填写检查标准正文');
+          const targetText = objectType === '检查类型' ? row['检查类型译文'] : objectType === '分组' ? row['分组译文'] : objectType === '检查项' ? row['检查项译文'] : row['检查标准译文'];
+          if (!targetText) { blank++; return; }
+          if (!lang) return;
+          const current = currentUnitTranslation(lang[0],objectType,objectId);
+          if (current) { existing++; return; }
+          const key = objectType + '|' + objectId + '|' + lang[0];
+          if (seen.has(key)) errors.push('第 ' + rowNo + ' 行：同一对象和语言重复');
+          seen.add(key);
+          operations.push({objectType,objectCode:objectId,group:group ? group.gpCode : '',item:item ? item.it.itCode : '',lang:lang[0],text:targetText});
+        });
+        if (!operations.length && !errors.length) errors.push('没有找到可新增的译文');
+        if (errors.length) {
+          summary.className = 'notice w';
+          summary.innerHTML = '<span><b>校验失败 ' + errors.length + ' 项</b><br>' + errors.slice(0,20).map(esc).join('<br>') + '</span>';
+          return;
+        }
+        validated = {operations,existing,blank};
+        summary.className = 'notice i';
+        summary.innerHTML = '<span><b>校验通过</b><br>可新增 ' + operations.length + ' 条，已有译文跳过 ' + existing + ' 条，空白跳过 ' + blank + ' 条。</span>';
+        $('#i18nWideConfirm').disabled = false;
+      } catch (error) {
+        summary.className = 'notice w';
+        summary.innerHTML = '<span><b>文件读取失败</b><br>' + esc(error.message || '无法读取翻译文件') + '</span>';
+      }
+    };
+    $('#i18nWideConfirm').onclick = () => {
+      if (!validated) return;
+      t.typeTrans = t.typeTrans || {};
+      t.groupTrans = t.groupTrans || {};
+      t.trans = t.trans || {};
+      validated.operations.forEach(op => {
+        if (!t.trans[op.lang]) t.trans[op.lang] = flat.map(f => ({gp:f.g.gpCode,group:'',item:'',standard:''}));
+        if (op.objectType === '检查类型') {
+          t.typeTrans[op.lang] = op.text;
+        } else if (op.objectType === '分组') {
+          t.groupTrans[op.lang] = t.groupTrans[op.lang] || {};
+          t.groupTrans[op.lang][op.objectCode] = op.text;
+          flat.filter(f => f.g.gpCode === op.objectCode).forEach(f => {
+            const idx = flat.findIndex(x => x.it.itCode === f.it.itCode);
+            t.trans[op.lang][idx] = t.trans[op.lang][idx] || {gp:op.objectCode,group:'',item:'',standard:''};
+            t.trans[op.lang][idx].group = op.text;
+          });
+        } else {
+          const target = flat.find(f => f.it.itCode === op.item);
+          if (!target) return;
+          const idx = flat.findIndex(f => f.it.itCode === op.item);
+          t.trans[op.lang][idx] = t.trans[op.lang][idx] || {gp:target.g.gpCode,group:'',item:'',standard:''};
+          if (op.objectType === '检查项') t.trans[op.lang][idx].item = op.text;
+          if (op.objectType === '检查标准') t.trans[op.lang][idx].standard = op.text;
+        }
+        if (!t.languages.includes(op.lang)) t.languages.push(op.lang);
+      });
+      addLog('导入','翻译数据',t.ctCode,'新增多语言译文 ' + validated.operations.length + ' 条');
+      closeAll();
+      openI18N(t,bu);
+      toast('多语言译文导入成功：新增 ' + validated.operations.length + ' 条');
+    };
+  };
 
   const buildTypePair = () => {
     const targetLanguage = (targetLangList.find(l => l[0] === I18N_LANG) || [])[1];
@@ -2448,13 +2619,15 @@ function openI18N(t, bu){
         ? '按“源语言文案 → 目标语言译文”逐条对照，可编辑目标语言的分组、检查项和检查标准。'
         : '该语言<b>暂无译文</b>。译文不做自动回退，APP 端缺失时按未翻译处理，避免误展示中文原文。') + '</span></div>'
     + '<div class="notice w" style="margin-bottom:12px">'+icon('warn')
-    + '<span>当前原型覆盖<b>检查类型、分组、检查项和检查标准的手工译文编辑</b>；翻译模板导出/回传、源文案版本和翻译状态流转为生产实现要求，当前未在本页面演示。</span></div>'
+    + '<span>“下载翻译模板”一次导出全部目标语言，已有译文自动带出；<b>上传只新增译文，不覆盖已有译文。</b>单条修改请直接点击页面中的编辑按钮。</span></div>'
     + '<div class="i18n-type-pair" id="i18nTypePair">' + buildTypePair() + '</div>'
     + '<div class="i18n-subsection"><div class="i18n-section-head"><b>分组与检查项译文</b><span>按“分组 → 检查项”层级连续维护，检查项缩进显示。</span></div>'
     + '<div id="i18nBody">' + buildHierarchyTable() + '</div></div>'
     + '<div style="margin-top:20px"><div class="mut" style="font-size:12px;margin-bottom:8px">' + targetLangList.length + ' 种目标语言覆盖率</div>' + covRow + '</div>'
     + '</div>'
-    + '<div class="dft"><button class="btn" data-close>关闭</button></div>', true);
+    + '<div class="dft"><button class="btn" id="i18nDownload">' + icon('down') + '下载翻译模板</button>'
+    + '<button class="btn" id="i18nUpload">' + icon('up') + '上传译文</button>'
+    + '<button class="btn" data-close>关闭</button></div>', true);
 
   const refresh = () => {
     $('#i18nTabs').querySelectorAll('.tab').forEach(el => el.classList.toggle('on', el.dataset.lang === I18N_LANG));
@@ -2463,6 +2636,8 @@ function openI18N(t, bu){
     bindI18N();
   };
   const bindI18N = () => {
+    $('#i18nDownload').onclick = downloadI18NTemplate;
+    $('#i18nUpload').onclick = openI18NUpload;
     $('#i18nTypePair').querySelector('[data-type-i18n]').onclick = () => {
       const langName = (targetLangList.find(l => l[0] === I18N_LANG) || [])[1];
       const currentName = (t.typeTrans && t.typeTrans[I18N_LANG]) || '';
