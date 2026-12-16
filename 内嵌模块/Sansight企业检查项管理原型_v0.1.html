@@ -2448,7 +2448,8 @@ const IMPORT_FIELD_ALIASES={
   itemStatus:['检查项启用状态','检查项状态','itemstatus'],
   standard:['检查标准','inspectionstandard','checkstandard'],
   standardCode:['检查标准编码','inspectionstandardcode','checkstandardcode'],
-  attach:['是否必须附件','是否附件','是否必须上传附件','attachmentrequired']
+  attach:['是否必须附件','是否附件','是否必须上传附件','attachmentrequired'],
+  operationType:['操作类型','操作','operationtype','operation','insert/update','action']
 };
 function normalizeImportHeader(value){
   return String(value??'').toLowerCase().replace(/[\s*（）()_\-]/g,'');
@@ -2483,11 +2484,15 @@ function parseEnterpriseWorkbook(file){
         const header=rows[rowIndex]||[];
         let map=importHeaderMap(header);
         let positional=false;
-        if(sheetIndex>0&&header.length>=13&&header.filter(Boolean).length>=10){
+        const nonEmptyHeaders=header.filter(Boolean).length;
+        if(sheetIndex>0&&header.length>=16&&nonEmptyHeaders>=14){
+          map={productGroupName:0,productGroupId:1,sourceLanguage:2,typeName:3,typeStatus:4,typeCode:5,groupName:6,groupCode:7,groupStatus:8,itemName:9,itemCode:10,itemStatus:11,standard:12,standardCode:13,attach:14,operationType:15};
+          positional=true;
+        }else if(sheetIndex>0&&header.length>=13&&nonEmptyHeaders>=10){
           map={productGroupId:0,productGroupName:1,sourceLanguage:2,typeName:3,typeCode:4,typeStatus:5,groupName:6,groupCode:7,itemName:8,itemCode:9,standard:10,standardCode:11,attach:12};
           positional=true;
         }
-        const required=['productGroupId','sourceLanguage','typeName','groupName','itemName','standard','attach'];
+        const required=['productGroupId','sourceLanguage','typeName','groupName','itemName','standard','attach','operationType'];
         const score=required.reduce((sum,key)=>sum+(map[key]!=null?2:0),0)+(map.productGroupName!=null?1:0)+(map.typeStatus!=null?1:0);
         if(!best||score>best.score)best={sheetName,rows,headerRow:rowIndex,map,score,positional};
       }
@@ -2536,9 +2541,10 @@ function validateEnterpriseImport(parsed){
       itemStatus:cell(raw,'itemStatus'),
       standard:cell(raw,'standard'),
       standardCode:cell(raw,'standardCode'),
-      attach:cell(raw,'attach')
+      attach:cell(raw,'attach'),
+      operationType:cell(raw,'operationType')
     };
-    const required={productGroupId:'产品组ID',sourceLanguage:'源语言',typeName:'检查类型名称',groupName:'分组名称',itemName:'检查项名称',standard:'检查标准',attach:'是否必须附件'};
+    const required={productGroupId:'产品组ID',sourceLanguage:'源语言',typeName:'检查类型名称',groupName:'分组名称',itemName:'检查项名称',standard:'检查标准',attach:'是否必须附件',operationType:'操作类型'};
     for(const [key,label] of Object.entries(required))if(!row[key])addError(row.rowNo,label,'必填项为空');
     const product=PRODUCT_GROUPS.find(item=>String(item.id)===String(row.productGroupId));
     if(row.productGroupId&&!product)addError(row.rowNo,'产品组ID','产品组不存在或不在当前企业范围内');
@@ -2556,6 +2562,10 @@ function validateEnterpriseImport(parsed){
     if(['是','1','true','yes','y','required'].includes(attachValue))row.attach=1;
     else if(['否','0','false','no','n','optional'].includes(attachValue))row.attach=0;
     else addError(row.rowNo,'是否必须附件','仅支持是/否或1/0');
+    const operationValue=row.operationType.toLowerCase();
+    if(['新增','insert','1'].includes(operationValue))row.operationType='新增';
+    else if(['更新','update','0'].includes(operationValue))row.operationType='更新';
+    else if(row.operationType)addError(row.rowNo,'操作类型','仅支持新增/更新、INSERT/UPDATE或1/0');
     const typeKey=`${row.productGroupId}|${row.typeName.trim().toLowerCase()}`;
     const groupKey=`${typeKey}|${row.groupName.trim().toLowerCase()}`;
     const itemKey=`${groupKey}|${row.itemName.trim().toLowerCase()}`;
@@ -2584,6 +2594,24 @@ function validateEnterpriseImport(parsed){
       if(itemKeys.has(itemKey))addError(row.rowNo,'检查项名称','同一分组下检查项名称重复');
       else itemKeys.add(itemKey);
     }
+    if(row.operationType==='更新'){
+      const existing=items.find(item=>row.itemCode&&item.itemCode===row.itemCode);
+      if(!row.itemCode)addError(row.rowNo,'检查项编码','更新操作必须填写检查项编码');
+      else if(!existing)addError(row.rowNo,'检查项编码','更新操作填写的检查项编码不存在');
+      else{
+        const existingType=types.find(type=>type.code===existing.ct);
+        const existingGroup=groups.find(group=>group.ct===existing.ct&&group.groupCode===existing.groupCode);
+        if(existingType&&row.typeName&&existingType.name.trim().toLowerCase()!==row.typeName.trim().toLowerCase())addError(row.rowNo,'检查类型名称','更新时检查类型须与编码对应记录一致');
+        if(existingGroup&&row.groupName&&existingGroup.group.trim().toLowerCase()!==row.groupName.trim().toLowerCase())addError(row.rowNo,'分组名称','更新时分组须与编码对应记录一致');
+      }
+    }else if(row.operationType==='新增'){
+      const existingByCode=row.itemCode?items.find(item=>item.itemCode===row.itemCode):null;
+      const rowType=types.find(type=>String(type.productGroupId)===String(row.productGroupId)&&type.name.trim().toLowerCase()===row.typeName.trim().toLowerCase());
+      const rowGroup=rowType?groups.find(group=>group.ct===rowType.code&&group.group.trim().toLowerCase()===row.groupName.trim().toLowerCase()):null;
+      const existingByName=rowGroup?items.find(item=>item.ct===rowType.code&&item.groupCode===rowGroup.groupCode&&item.name.trim().toLowerCase()===row.itemName.trim().toLowerCase()):null;
+      if(existingByCode)addError(row.rowNo,'操作类型','新增操作不能填写已存在的检查项编码');
+      else if(existingByName)addError(row.rowNo,'操作类型','检查项已存在，更新请选择更新（0）');
+    }
     row.typeKey=typeKey; row.groupKey=groupKey; row.itemKey=itemKey;
     rows.push(row);
   }
@@ -2593,6 +2621,20 @@ function applyEnterpriseImport(result,replaceMode){
   if(replaceMode){types.splice(0,types.length);groups.splice(0,groups.length);items.splice(0,items.length);}
   let createdTypes=0,createdGroups=0,createdItems=0,updatedItems=0;
   result.rows.forEach((row,index)=>{
+    if(row.operationType==='更新'){
+      const item=items.find(existing=>existing.itemCode===row.itemCode);
+      if(!item)return;
+      const type=types.find(existing=>existing.code===item.ct);
+      const group=groups.find(existing=>existing.ct===item.ct&&existing.groupCode===item.groupCode);
+      if(type&&row.typeStatus)type.status=row.typeStatus;
+      if(group&&row.groupStatus)group.status=row.groupStatus;
+      item.name=row.itemName;
+      item.standard=row.standard;
+      item.attach=row.attach;
+      if(row.itemStatus)item.status=row.itemStatus;
+      updatedItems++;
+      return;
+    }
     let type=types.find(item=>String(item.productGroupId)===String(row.productGroupId)&&item.name.trim().toLowerCase()===row.typeName.trim().toLowerCase());
     if(!type){
       type={code:row.typeCode||nextCode('CT',types.map(item=>item.code)),name:row.typeName,productGroupId:row.productGroupId,productGroupName:row.productGroupName,deviceType:row.productGroupName,bu:row.bu||PRODUCT_GROUP_BU[row.productGroupId]||'—',sourceLanguage:row.sourceLanguage,sort:types.length+1,status:row.typeStatus};
@@ -2605,13 +2647,8 @@ function applyEnterpriseImport(result,replaceMode){
       group={ct:type.code,groupCode:row.groupCode||nextCode('GP',groups.map(item=>item.groupCode)),group:row.groupName,status:row.groupStatus||'normal'};
       groups.push(group);createdGroups++;
     }else group.status=row.groupStatus||'normal';
-    let item=items.find(existing=>existing.ct===type.code&&existing.groupCode===group.groupCode&&(row.itemCode?existing.itemCode===row.itemCode:existing.name.trim().toLowerCase()===row.itemName.trim().toLowerCase()));
-    if(!item){
-      item={id:Date.now()+index,ct:type.code,groupCode:group.groupCode,group:group.group,itemCode:row.itemCode||nextCode('IT',items.map(existing=>existing.itemCode)),name:row.itemName,standard:row.standard,attach:row.attach,sort:items.filter(existing=>existing.ct===type.code&&existing.groupCode===group.groupCode).length+1,status:row.itemStatus||'normal',updated:'2026-12-07 00:00'};
-      items.push(item);createdItems++;
-    }else{
-      item.name=row.itemName;item.standard=row.standard;item.attach=row.attach;item.status=row.itemStatus||'normal';updatedItems++;
-    }
+    const item={id:Date.now()+index,ct:type.code,groupCode:group.groupCode,group:group.group,itemCode:row.itemCode||nextCode('IT',items.map(existing=>existing.itemCode)),name:row.itemName,standard:row.standard,attach:row.attach,sort:items.filter(existing=>existing.ct===type.code&&existing.groupCode===group.groupCode).length+1,status:row.itemStatus||'normal',updated:'2026-12-07 00:00'};
+    items.push(item);createdItems++;
   });
   expandedTypeCodes.clear();
   const first=types.find(type=>items.some(item=>item.ct===type.code));
@@ -2630,9 +2667,9 @@ function openImport(){
             <div class="import-step-title"><b>下载模板</b><span class="badge tenant">先准备数据</span></div>
             <div class="import-step-desc">下载企业检查项模板，按模板中的字段和示例行填写检查数据。</div>
             <div class="import-substeps">
-              <div class="import-substep">模板包含检查类型、分组、检查项和检查标准</div>
+              <div class="import-substep">模板包含检查类型、分组、检查项、检查标准、三层启用状态和操作类型</div>
               <div class="import-substep">源语言按检查类型填写，同一检查类型所有行必须一致</div>
-              <div class="import-substep">首次导入时编码可留空，由系统自动生成</div>
+              <div class="import-substep">编码可留空；状态、附件和操作类型支持文字或 1/0</div>
             </div>
             <div class="import-download-panel">
               <span class="import-download-icon">${ico('download')}</span>
